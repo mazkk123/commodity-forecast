@@ -34,7 +34,7 @@ export type Report = {
   live: { price: number; time: number } | null;
   history: Point[]; forecasts: Forecast[]; backtest: Backtest[];
   signal: {
-    state: number; level: number | null;
+    state: number; level: number | null; prelim?: number;
     events: { date: string; event: string; state: number; setup: string }[];
   };
   factors: { name: string; date: string; change_1d: number; change_20d: number }[];

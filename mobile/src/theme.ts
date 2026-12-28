@@ -27,5 +27,6 @@ export const money = (v: number) => {
 };
 export const pct = (v: number, digits = 1) => `${(v * 100).toFixed(digits)}%`;
 export const signed = (v: number) => `${v >= 0 ? '+' : '−'}${pct(Math.abs(v), 2)}`;
+export const trendLabel = (s: number) => (s > 0 ? '▲ Uptrend' : s < 0 ? '▼ Downtrend' : '– No trend yet');
 export const stateLabel = (s: number) => (s > 0 ? '▲ Buy' : s < 0 ? '▼ Sell' : '– Neutral');
 export const horizonLabel = (h: number) => (h === 1 ? '1 day' : `${h} days`);

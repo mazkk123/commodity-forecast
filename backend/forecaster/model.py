@@ -19,7 +19,7 @@ WARMUP = 1000            # data used only to choose the embedding
 TRAIN_ROWS = 2500        # ~10 years
 MIN_ROWS = WARMUP + 700
 COVERAGE = 0.80
-FEATURES = ["formula", "swing", "age", "strength", "level_gap", "analog", "divergence",
+FEATURES = ["formula", "swing", "age", "prelim", "analog", "divergence",
             "ret_1", "ret_5", "ret_20", "ret_60", "vol_ratio"]
 
 
@@ -122,9 +122,8 @@ def build(bars: pd.DataFrame, h: int, monthly: bool = False, factors: dict | Non
     state = sig["state"].to_numpy(float)
     # The formula's own forecast, in volatility units: beta_h * D(t)
     formula = dunnigan.beta(state, y, h) * state
-    gap = np.nan_to_num((x - np.log(sig["level"].to_numpy(float))) / (vol * np.sqrt(20)))
     X = np.column_stack([formula, sig["swing"], state * np.exp(-sig["age"].to_numpy(float) / 20),
-                         sig["strength"], gap, analog / np.sqrt(h), div,
+                         sig["prelim"], analog / np.sqrt(h), div,
                          mom(1), mom(5), mom(20), mom(60), np.log(vol / ewma_vol(x, 120))])
     X = np.column_stack([np.clip(X.astype(float), -10, 10), factor_features(bars.index, factors or {})])
     return Dataset(x, vol, X, y, scale, h, (m, tau), sig, z)

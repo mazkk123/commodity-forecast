@@ -1,6 +1,6 @@
 """Buy and sell calls, using chances corrected for the model's past overconfidence.
 
-In testing, forecasts that claimed 70% or more were right 58% of the time. So the
+In testing, forecasts that claimed 70% or more were right far less often. So the
 claim is scaled back by one factor, fitted to how past claims in every market
 turned out, and only a corrected chance of at least CALL becomes a call.
 """

@@ -7,10 +7,12 @@ values, and forecasts 1, 5 and 20 trading days ahead.
 ## Method
 1. **One-Way Formula (William Dunnigan, 1957)** gives a signal `D` of +1, 0 or -1:
 
-       D = +1   setup, then an up-thrust     (up bar closing above the prior high)
-       D = -1   setup, then a down-thrust    (mirror image)
-       D =  0   nullified
+       D = +1   main trend up    (preliminary buy, then a confirming up bar)
+       D = -1   main trend down  (mirror image)
        ln P(t+h) = ln P(t) + beta_h * D(t) * volatility(t) * sqrt(h)
+
+   The rules for `D` are the book's. The last line is our translation: the book
+   gives buy and sell signals, not price forecasts.
 
 2. **Chaos theory**: past prices are rebuilt as a delay-embedded attractor; the
    closest past "twins" of today give a second forecast, and how fast twins
@@ -20,16 +22,46 @@ values, and forecasts 1, 5 and 20 trading days ahead.
    and volatility. Its output is scaled by the skill shown on held-out data; no
    skill means the forecast is "no change" with an honest range.
 
-## Check against the book
-The book's text was not available. These rules are our derivation; correct them
-in `backend/forecaster/dunnigan.py` (`Rules` and the docstring):
-- [ ] the four setups: test, closing reversal, narrow range, inside bar
-- [ ] how long a setup stays valid (3 bars)
-- [ ] narrow = at most half the swing's widest bar; test = within half an average range
-- [ ] nullification = close beyond the swing extreme behind the signal
-- [ ] main-trend rules (listed in the book's contents, not implemented)
+## Checked against the book (28 Dec 2026)
+Rewritten from the 1997 Pitman edition, pages 205-242; `dunnigan.py` lists each
+rule with its page. The first version, guessed without the book, was mostly wrong:
 
-## Results so far (last ~1,600-2,500 trading days, walk-forward)
+| | Guessed | Book |
+|---|---|---|
+| Turning up | any setup, then a close above the prior high | a higher bottom (ASC) or a close above two tops (P2T), then a downswing, then an up bar that does not close lower |
+| Setups | retest, closing reversal, narrow range, inside bar; valid 3 bars | retest (TOB), higher bottom (ASC), closing reversal (BR), for repeat signals only; no time limit |
+| Cancelling | goes to neutral | only an unconfirmed early warning can be cancelled; the trend holds until the opposite reversal |
+| Repeat signals | any | only at a better price than the last signal |
+
+Tested on bars measured from three of the book's charts (figures 1.6-1.8): 11 of
+its 12 marked signals come out at the printed prices. The miss, a repeat buy in
+figure 1.7, is on a bar the book's own text says to skip. Figure 1.6 matches only
+if one bar's low is a drawing slip; as printed, its first buy comes 5 bars later.
+Figures 1.7 and 1.8 are unit tests. "One signal per swing" is inferred from the charts.
+
+Not used: the operating plan (stops, splitting capital), which is about risk.
+
+### Did the real rules forecast better? No.
+Same data, up to 2,500 days, 14 markets, 3 horizons. Error relative to "no change":
+
+| Average of 42 cases | Guessed rules | Book's rules |
+|---|---|---|
+| One-Way signal alone | 1.004 | 1.005 |
+| Full model | 0.999 | 1.006 |
+| Full model at 1 / 5 / 20 days | 1.000 / 0.999 / 0.999 | 1.002 / 1.000 / 1.016 |
+| Trend direction right | 49.6% | 50.4% |
+| 80% range held | 80% | 79% |
+| Days between reversals | 20 | 73 |
+
+Worst changes: iron ore 20 d 1.005 to 1.104, Brent 20 d 0.934 to 1.041. Best signal
+alone: Solana 5 d, 0.994 (p = 0.12), not proven. Raw claims of 70% or more came
+right 51% of the time (331 of 654), down from 58%.
+
+This took two runs. The first (average 1.006) included the distance from the last
+signal price, our own input, which can now drift for a year. It was dropped on
+principle; the average stayed 1.006. We kept the book's rules and stopped there.
+
+## Earlier results, with the guessed rules (last ~1,600-2,500 trading days, walk-forward)
 Error relative to "no change"; below 1.000 is better.
 
 | | Horizon | One-Way alone | Chaos alone | Combined | p-value | 80% range held |
@@ -118,7 +150,7 @@ threshold or removing the correction would produce calls, but not better ones.
 - [x] 3. Server: daily refresh, revisions, retraining, forecast track record
 - [x] 4. Mobile app
 - [x] 5. Verify iron ore, copper, gold and silver on the Yahoo feed
-- [ ] 6. Correct the rules against the book and re-test once
+- [x] 6. Correct the rules against the book and re-test
 - [x] 7. Host it: retrains daily on GitHub and installs from Safari
 - [ ] 7b. App Store build (needs a paid Apple Developer account)
 - [ ] 8. Licensed price feed before any public release (Yahoo's feed is unofficial)

@@ -3,8 +3,14 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } 
 import { isHostedPage, load, requestRefresh, type Detail } from './api';
 import { Chart } from './Chart';
 import { Scorecard } from './Scorecard';
-import { horizonLabel, money, pct, signed, stateLabel, useTheme } from './theme';
+import { horizonLabel, money, pct, signed, stateLabel, trendLabel, useTheme } from './theme';
 import { Card, CheckForUpdate, Row } from './ui';
+
+// The book's pattern codes, in plain words
+const PATTERNS: Record<string, string> = {
+  ASC: 'Higher low', DES: 'Lower top', P2T: 'Broke 2 tops', P2B: 'Broke 2 lows',
+  TOB: 'Low retest', TOT: 'Top retest', BR: 'Low turned', TR: 'Top turned',
+};
 
 export function DetailScreen({ id, onBack }: { id: string; onBack: () => void }) {
   const t = useTheme();
@@ -99,14 +105,17 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
           <Scorecard tests={r.backtest} />
 
           <Card title="One-Way Formula signal">
-            <Text style={{ color: t.text, fontSize: 20, fontWeight: '600' }}>{stateLabel(r.signal.state)}</Text>
+            <Text style={{ color: t.text, fontSize: 20, fontWeight: '600' }}>Main trend: {trendLabel(r.signal.state)}</Text>
             {r.signal.level !== null && (
-              <Text style={body}>Cancelled by a close {r.signal.state > 0 ? 'below' : 'above'} {money(r.signal.level)}</Text>
+              <Text style={body}>Last signal at {money(r.signal.level)}</Text>
+            )}
+            {!!r.signal.prelim && (
+              <Text style={body}>Early warning: the trend may be turning {r.signal.prelim > 0 ? 'up' : 'down'}, not confirmed yet.</Text>
             )}
             <View style={{ marginTop: 8 }}>
-              <Row head cells={['Date (y-m-d)', 'Signal', 'Type', 'Setup']} />
+              <Row head cells={['Date (y-m-d)', 'Signal', 'Type', 'Pattern']} />
               {r.signal.events.map((e) => (
-                <Row key={e.date} cells={[e.date.slice(2), stateLabel(e.state), e.event, e.setup || '–']} />
+                <Row key={e.date} cells={[e.date.slice(2), stateLabel(e.state), e.event, PATTERNS[e.setup] ?? '–']} />
               ))}
             </View>
           </Card>

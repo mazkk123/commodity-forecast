@@ -4,7 +4,7 @@ import { AppState, BackHandler, FlatList, Pressable, RefreshControl, Text, View 
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { isHostedPage, load, type Call, type Calls, type Item } from './src/api';
 import { DetailScreen } from './src/DetailScreen';
-import { horizonLabel, money, pct, signed, stateLabel, useTheme } from './src/theme';
+import { horizonLabel, money, pct, signed, trendLabel, useTheme } from './src/theme';
 import { Card, CheckForUpdate } from './src/ui';
 
 const callText = (c: Call) => `${c.side === 'buy' ? '▲ Buy' : '▼ Sell'} ${c.name}`;
@@ -31,7 +31,7 @@ function TopCalls({ data, onOpen }: { data: Calls; onOpen: (id: string) => void 
       ))}
       <Text style={[small, { marginTop: 8 }]}>
         {data.past_claims > 0 && `Chances are corrected for past overconfidence: when the raw model claimed over ${need}, it was right ${pct(data.past_right / data.past_claims, 0)} of the time (${data.past_claims} tests). `}
-        The Buy and Sell labels in the list below are One-Way Formula signals, not these calls. Not financial advice.
+        The trends in the list below come from the One-Way Formula and are not these calls. Not financial advice.
       </Text>
     </Card>
   );
@@ -82,7 +82,7 @@ function ListScreen({ onOpen }: { onOpen: (id: string) => void }) {
           <View style={{ flexShrink: 1, paddingRight: 12 }}>
             <Text style={{ color: t.text, fontSize: 17, fontWeight: '600' }}>{i.name}</Text>
             <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>
-              {i.summary ? `${stateLabel(i.summary.state)} · close of ${i.summary.origin}`
+              {i.summary ? `${trendLabel(i.summary.state)} · close of ${i.summary.origin}`
                 : i.refreshing ? 'Fetching and training…' : i.error ?? 'Waiting for first update'}
             </Text>
           </View>

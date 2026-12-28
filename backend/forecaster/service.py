@@ -61,7 +61,7 @@ def refresh(store: Store, id: str, fetch=data.fetch, fetch_factor=data.fetch_fac
     body = {
         "origin": origin, "price": price, "change": price / float(bars["close"].iloc[-2]) - 1, "live": live,
         "days": len(bars), "added": added, "revised": revised, "forecasts": forecasts,
-        "signal": {"state": int(last["state"]),
+        "signal": {"state": int(last["state"]), "prelim": int(last["prelim"]),
                    "level": float(last["level"]) if last["state"] else None,
                    "events": [{"date": d, "event": e["event"], "state": int(e["state"]), "setup": e["setup"]}
                               for d, e in events.tail(6).iloc[::-1].iterrows()]},
