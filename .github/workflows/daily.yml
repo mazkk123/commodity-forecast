@@ -1,0 +1,39 @@
+# Retrains every evening (crypto trades at weekends too) and republishes the page on GitHub Pages.
+# Turn on once: repository Settings > Pages > Source: GitHub Actions.
+name: Daily forecast
+on:
+  schedule:
+    - cron: "17 23 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: daily-forecast
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: backend/requirements.txt }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - uses: actions/cache@v4   # keeps prices and the live track record between runs
+        with:
+          path: backend/forecast.db
+          key: forecast-${{ github.run_id }}
+          restore-keys: forecast-
+      - run: npm ci && npx expo export --platform web
+        working-directory: mobile
+      - run: pip install -r requirements.txt && python -m forecaster.publish ../site
+        working-directory: backend
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v4

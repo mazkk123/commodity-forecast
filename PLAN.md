@@ -1,0 +1,81 @@
+# Plan
+
+## Goal
+A phone app that refreshes commodity prices daily, retrains on new and revised
+values, and forecasts 1, 5 and 20 trading days ahead.
+
+## Method
+1. **One-Way Formula (William Dunnigan, 1957)** gives a signal `D` of +1, 0 or -1:
+
+       D = +1   setup, then an up-thrust     (up bar closing above the prior high)
+       D = -1   setup, then a down-thrust    (mirror image)
+       D =  0   nullified
+       ln P(t+h) = ln P(t) + beta_h * D(t) * volatility(t) * sqrt(h)
+
+2. **Chaos theory**: past prices are rebuilt as a delay-embedded attractor; the
+   closest past "twins" of today give a second forecast, and how fast twins
+   separate gives a predictability measure. A surrogate test checks that the
+   structure is not just noise.
+3. **Machine learning** (ridge + gradient boosting) combines both with momentum
+   and volatility. Its output is scaled by the skill shown on held-out data; no
+   skill means the forecast is "no change" with an honest range.
+
+## Check against the book
+The book's text was not available. These rules are our derivation; correct them
+in `backend/forecaster/dunnigan.py` (`Rules` and the docstring):
+- [ ] the four setups: test, closing reversal, narrow range, inside bar
+- [ ] how long a setup stays valid (3 bars)
+- [ ] narrow = at most half the swing's widest bar; test = within half an average range
+- [ ] nullification = close beyond the swing extreme behind the signal
+- [ ] main-trend rules (listed in the book's contents, not implemented)
+
+## Results so far (last ~1,600-2,500 trading days, walk-forward)
+Error relative to "no change"; below 1.000 is better.
+
+| | Horizon | One-Way alone | Chaos alone | Combined | p-value | 80% range held |
+|---|---|---|---|---|---|---|
+| Brent | 1 d | 1.002 | 1.030 | 1.000 | 0.52 | 80% |
+| Brent | 5 d | 1.008 | 1.046 | 1.001 | 0.63 | 79% |
+| Brent | 20 d | 1.027 | 1.077 | 0.943 | 0.12 | 80% |
+| WTI | 1 d | 1.001 | 1.006 | 1.000 | 0.64 | 80% |
+| WTI | 5 d | 1.004 | 1.058 | 1.000 | 0.78 | 79% |
+| WTI | 20 d | 1.030 | 1.087 | 1.001 | 0.73 | 81% |
+
+| Iron ore | 1 d | 1.002 | 1.029 | 0.994 | 0.19 | 80% |
+| Iron ore | 5 d | 1.009 | 1.040 | 0.985 | 0.14 | 80% |
+| Iron ore | 20 d | 1.011 | 1.077 | 1.013 | 0.74 | 80% |
+| Copper | 1 / 5 / 20 d | 1.000 / 1.001 / 1.000 | 1.022 / 1.026 / 1.034 | 1.000 / 1.000 / 1.000 | 1.00 / 0.86 / 0.91 | 80% |
+| Gold | 1 / 5 / 20 d | 1.001 / 1.004 / 1.005 | 1.017 / 1.013 / 1.021 | 1.000 / 1.002 / 1.022 | 0.49 / 0.65 / 0.82 | 79-80% |
+| Silver | 1 / 5 / 20 d | 1.000 / 1.002 / 1.001 | 1.033 / 1.025 / 1.041 | 1.000 / 0.999 / 1.001 | 0.60 / 0.16 / 0.75 | 79-80% |
+| Bitcoin | 1 / 5 / 20 d | 1.001 / 1.003 / 1.006 | 1.016 / 1.022 / 1.021 | 1.000 / 1.002 / 1.007 | 0.63 / 0.86 / 0.90 | 79-80% |
+| Ethereum | 1 / 5 / 20 d | 1.000 / 1.002 / 1.003 | 1.024 / 1.032 / 1.052 | 1.000 / 1.000 / 1.003 | 0.33 / 0.68 / 0.95 | 79-81% |
+
+No horizon is a proven improvement (needs p < 0.05), and no commodity passes the
+chaos test (iron ore p = 0.32, copper 0.05, gold 0.20, silver 0.18, Brent 0.13,
+WTI 0.46, Bitcoin 0.80, Ethereum 0.54). The ranges are dependable; the direction is not.
+
+Iron ore, Brent and WTI feeds have closes only (93% of iron ore days have no
+high/low), so the One-Way rules ran on 5-day bars built from closes. Copper, gold,
+silver, Bitcoin and Ethereum used true daily highs and lows.
+
+### Iron ore traps found
+- Raw data seemed to give a proven edge (1 day: 0.977, p = 0.003). It was the
+  jump when Yahoo switches contract each month, which cannot be traded. Inside a
+  month the model was worse than no change. `remove_rolls` takes the jump out.
+- The contract settles on a monthly average, so it calms down through the month.
+  Without `month_cycle`, 1-day ranges held 56% of the time early in the month and
+  98% late. Now 74% to 86%.
+- Yahoo's live iron ore quote has been frozen since August 2021 and is ignored.
+
+## Stages
+- [x] 1. Formula, chaos and ML core, with leakage tests
+- [x] 2. Walk-forward test on Brent and WTI
+- [x] 3. Server: daily refresh, revisions, retraining, forecast track record
+- [x] 4. Mobile app
+- [x] 5. Verify iron ore, copper, gold and silver on the Yahoo feed
+- [ ] 6. Correct the rules against the book and re-test once
+- [ ] 7. Host the server; build and sign the app for the stores
+- [ ] 8. Licensed price feed before any public release (Yahoo's feed is unofficial)
+
+Tuning rules repeatedly until a backtest looks good will produce a model that
+fails live. Change rules because the book says so, then test once.

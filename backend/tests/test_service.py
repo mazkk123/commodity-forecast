@@ -1,0 +1,78 @@
+import numpy as np
+import pandas as pd
+
+from forecaster import data, service
+from forecaster.model import month_cycle
+from forecaster.store import Store
+
+
+def make(n=1900):
+    r = np.random.default_rng(0)
+    c = 100 * np.exp(np.cumsum(r.normal(0, 0.015, n)))
+    idx = pd.bdate_range("2015-01-01", periods=n).strftime("%Y-%m-%d")
+    return pd.DataFrame({"high": c * 1.01, "low": c * 0.99, "close": c}, index=idx)
+
+
+def test_daily_cycle_revises_retrains_and_scores(tmp_path, monkeypatch):
+    monkeypatch.setattr(service, "walk_forward", lambda ds: {"h": ds.h})
+    monkeypatch.setattr(service.chaos, "chaos_test", lambda *a: {})
+    store, bars = Store(str(tmp_path / "t.db")), make()
+    first = service.refresh(store, "iron-ore", lambda i: (bars[:1870], None))
+    assert first["added"] == 1870 and first["revised"] == 0
+    for f in first["forecasts"]:
+        assert f["low"] < f["median"] < f["high"]
+
+    later = bars.copy()
+    later.iloc[1800, 2] *= 1.002     # the exchange corrected an old close
+    second = service.refresh(store, "iron-ore", lambda i: (later, None))
+    assert (second["added"], second["revised"]) == (30, 1)
+    assert store.bars("iron-ore")["close"].iloc[1800] == later["close"].iloc[1800]
+    rec = store.track_record("iron-ore", store.bars("iron-ore"))
+    assert [r["h"] for r in rec] == [1, 5, 20] and all(r["n"] == 1 for r in rec)
+
+
+def test_forecasts_are_compared_with_actual_prices():
+    bars = make(30)
+    c = bars["close"]
+    move = float(np.log(c.iloc[15] / c.iloc[10]))
+    row = service.with_prices({"recent": [{"i": 10, "forecast": 0.0, "half": abs(move) * 2, "actual": move}]}, bars, 5)["recent"][0]
+    assert (row["made"], row["due"]) == (bars.index[10], bars.index[15])
+    assert abs(row["actual"] - c.iloc[15]) < 1e-9 and row["forecast"] == c.iloc[10] and row["in_range"]
+
+
+def test_yahoo_parser_drops_gaps_and_todays_unfinished_bar():
+    day, today = 86400, int(pd.Timestamp.now(tz="UTC").timestamp())
+    p = {"chart": {"result": [{"meta": {"exchangeTimezoneName": "UTC", "regularMarketPrice": 104.0,
+                                             "regularMarketTime": today},
+         "timestamp": [today - 3 * day, today - 2 * day, today - day, today],
+         "indicators": {"quote": [{"high": [101, None, 103, 105], "low": [99, None, 100, 101],
+                                   "close": [100, None, 102, 104]}]}}]}}
+    bars, live = data.parse_yahoo(p)
+    assert list(bars["close"]) == [100, 102] and live["price"] == 104
+    p["chart"]["result"][0]["meta"]["regularMarketTime"] = 1628647552  # frozen quote
+    assert data.parse_yahoo(p)[1] is None
+
+
+def test_csv_parser_drops_negative_prices():
+    b = data.parse_csv("Date,Price\n2020-04-17,18.31\n2020-04-20,-36.98\n2020-04-21,8.91\n")
+    assert list(b["close"]) == [18.31, 8.91]
+
+
+def test_contract_switch_jump_is_removed_but_other_returns_kept():
+    idx = pd.Index(["2026-01-29", "2026-01-30", "2026-02-02", "2026-02-03"])
+    c = np.array([100.0, 101.0, 90.9, 92.718])   # -10% at the switch, then +2%
+    b = data.remove_rolls(pd.DataFrame({"high": c, "low": c, "close": c}, index=idx))
+    np.testing.assert_allclose(b["close"].pct_change().iloc[1:], [0.01, 0.0, 0.02])
+    assert b["close"].iloc[-1] == 92.718
+
+
+def test_month_cycle_is_learned_without_looking_ahead():
+    idx = pd.bdate_range("2012-01-02", periods=2000).strftime("%Y-%m-%d")
+    day = pd.to_datetime(idx).day.to_numpy()
+    x = np.cumsum(np.random.default_rng(0).normal(0, 1, 2000) * np.where(day <= 15, 0.02, 0.005))
+    today, ahead = month_cycle(x, idx, 1)
+    late = np.arange(2000) > 1000
+    assert today[late & (day > 4) & (day < 12)].mean() > 2.5 * today[late & (day > 22)].mean()
+    t2, a2 = month_cycle(x[:1500], idx[:1500], 1)
+    np.testing.assert_allclose(today[:1500], t2)
+    np.testing.assert_allclose(ahead[:1500], a2)

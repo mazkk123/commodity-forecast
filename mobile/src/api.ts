@@ -1,0 +1,67 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+
+// Set EXPO_PUBLIC_API_URL for a deployed server. In development the backend is
+// assumed to run on the same computer that serves this app to the phone.
+const devHost = Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost';
+// The home-screen version is served by the backend itself, so it uses that address.
+const served = Platform.OS === 'web' && !__DEV__;
+export const API = process.env.EXPO_PUBLIC_API_URL ?? (served ? '' : `http://${devHost}:8000`);
+
+export type Head = {
+  id: string; name: string; unit: string; note: string; monthly_roll: boolean;
+  refreshing: boolean; error: string | null;
+};
+export type Item = Head & {
+  summary: { updated: string; origin: string; price: number; change: number; state: number;
+    range_20d: number; proven: { h: number; move: number }[];
+  } | null;
+};
+export type Forecast = { h: number; price: number; median: number; low: number; high: number; trust: number };
+export type Score = { rmse_vs_random_walk: number; direction_hit_rate: number | null; dm_p: number };
+export type Backtest = {
+  h: number; n: number; hybrid: Score; formula_only: Score; chaos_only: Score;
+  band_coverage: number; beats_random_walk: boolean;
+  recent: { made: string; due: string; start: number; forecast: number; low: number; high: number; actual: number; in_range: boolean }[];
+};
+export type Point = { date: string; close: number };
+export type Report = {
+  updated: string; origin: string; price: number; change: number; days: number;
+  added: number; revised: number;
+  live: { price: number; time: number } | null;
+  history: Point[]; forecasts: Forecast[]; backtest: Backtest[];
+  signal: {
+    state: number; level: number | null;
+    events: { date: string; event: string; state: number; setup: string }[];
+  };
+  chaos: { lyapunov: number; p_value: number; nonlinear_structure: boolean; horizon_days: number | null };
+  track_record: { h: number; n: number; in_band: number; mae: number; random_walk_mae: number }[];
+};
+export type Detail = Head & { report: Report | null };
+
+/** The hosted page carries its data inside it and has no server to talk to. */
+const embedded = (globalThis as { __FORECASTS__?: Record<string, unknown> }).__FORECASTS__;
+export const isHostedPage = embedded !== undefined;
+
+/** Fetch JSON; if the server is unreachable, fall back to the last copy. */
+export async function load<T>(path: string): Promise<{ data: T; stale: boolean }> {
+  if (embedded) return { data: embedded[path] as T, stale: false };
+  try {
+    const r = await fetch(API + path, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error(`Server answered ${r.status}`);
+    const data = (await r.json()) as T;
+    await AsyncStorage.setItem(path, JSON.stringify(data)).catch(() => {});
+    return { data, stale: false };
+  } catch (e) {
+    const saved = await AsyncStorage.getItem(path).catch(() => null);
+    if (saved) return { data: JSON.parse(saved), stale: true };
+    throw e;
+  }
+}
+
+export async function requestRefresh(id: string): Promise<{ started: boolean; reason?: string }> {
+  const r = await fetch(`${API}/commodities/${id}/refresh`, { method: 'POST' });
+  if (!r.ok) throw new Error(`Server answered ${r.status}`);
+  return r.json();
+}

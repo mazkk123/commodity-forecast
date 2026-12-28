@@ -1,0 +1,148 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { isHostedPage, load, requestRefresh, type Detail } from './api';
+import { Chart } from './Chart';
+import { Scorecard } from './Scorecard';
+import { horizonLabel, money, pct, signed, stateLabel, useTheme } from './theme';
+import { Card, CheckForUpdate, Row } from './ui';
+
+export function DetailScreen({ id, onBack }: { id: string; onBack: () => void }) {
+  const t = useTheme();
+  const [d, setD] = useState<Detail | null>(null);
+  const [notice, setNotice] = useState('');
+  const [pulling, setPulling] = useState(false);
+
+  const reload = useCallback(async () => {
+    try {
+      const { data, stale } = await load<Detail>(`/commodities/${id}`);
+      setD(data);
+      setNotice(stale ? 'Server unreachable. Showing the last saved copy.' : data.error ?? '');
+    } catch {
+      setNotice('Server unreachable, and nothing is saved on this phone yet.');
+    }
+  }, [id]);
+
+  useEffect(() => { reload(); }, [reload]);
+  // While the server is training, check back until it finishes.
+  useEffect(() => {
+    if (!d?.refreshing) return;
+    const timer = setInterval(reload, 3000);
+    return () => clearInterval(timer);
+  }, [d?.refreshing, reload]);
+
+  const retrain = async () => {
+    try {
+      const r = await requestRefresh(id);
+      if (r.started) setD((p) => p && { ...p, refreshing: true });
+      else setNotice(r.reason ?? '');
+    } catch {
+      setNotice('Server unreachable. Try again later.');
+    }
+  };
+  const pull = async () => { setPulling(true); await reload(); setPulling(false); };
+
+  const body = { color: t.text, fontSize: 14, lineHeight: 20 } as const;
+  const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
+  const r = d?.report;
+  const anyEdge = r?.backtest.some((b) => b.beats_random_walk);
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' }}
+      refreshControl={<RefreshControl refreshing={pulling} onRefresh={pull} />}>
+      <Pressable onPress={onBack} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+        <Text style={{ color: t.series, fontSize: 16 }}>‹ All markets</Text>
+      </Pressable>
+      {!!notice && <Text style={[small, { marginBottom: 12 }]}>{notice}</Text>}
+      {!d && !notice && <ActivityIndicator />}
+      {d && !r && <Text style={body}>{d.refreshing ? 'Fetching prices and training…' : 'No forecast yet.'}</Text>}
+      {d && r && (
+        <>
+          <Text accessibilityRole="header" style={{ color: t.text, fontSize: 22, fontWeight: '700' }}>{d.name}</Text>
+          <Text style={{ color: t.text, fontSize: 34, fontWeight: '600', marginTop: 4 }}>
+            {money(r.price)} <Text style={{ fontSize: 15, color: t.muted, fontWeight: '400' }}>{d.unit}  {signed(r.change)}</Text>
+          </Text>
+          <Text style={[small, { marginBottom: 12 }]}>
+            {d.note}. Close of {r.origin}{r.live ? `; live ${money(r.live.price)}` : ''}
+          </Text>
+
+          <Card title="Price and 80% forecast range">
+            <Chart history={r.history} forecasts={r.forecasts} />
+            {d.monthly_roll && (
+              <Text style={[small, { marginTop: 8 }]}>
+                Range is for the current contract. The charted price can jump at month end, when the feed moves to the next one.
+              </Text>
+            )}
+            <View style={{ marginTop: 12 }}>
+              <Row head cells={[d.note.includes('every day') ? 'Days ahead' : 'Trading days', 'Low', 'Middle', 'High']} />
+              {r.forecasts.map((f) => (
+                <Row key={f.h} cells={[horizonLabel(f.h), money(f.low), money(f.median), money(f.high)]} />
+              ))}
+            </View>
+          </Card>
+
+          <Card title="Can you rely on the direction?">
+            <Text style={body}>
+              {anyEdge
+                ? 'At one or more horizons the model beat “tomorrow equals today” by more than luck would explain in past testing.'
+                : 'Not yet. In past testing the model did not reliably beat “tomorrow equals today”. Use the range, not the middle value.'}
+            </Text>
+            <View style={{ marginTop: 8 }}>
+              <Row head cells={['Horizon', 'Error vs no-change', 'In range', 'Proven']} />
+              {r.backtest.map((b) => (
+                <Row key={b.h} cells={[horizonLabel(b.h), signed(b.hybrid.rmse_vs_random_walk - 1),
+                  pct(b.band_coverage, 0), b.beats_random_walk ? '✓ Yes' : '✕ No']} />
+              ))}
+            </View>
+            <Text style={[small, { marginTop: 8 }]}>Below zero is better than no-change. “In range” should be near 80%.</Text>
+          </Card>
+
+          <Scorecard tests={r.backtest} />
+
+          <Card title="One-Way Formula signal">
+            <Text style={{ color: t.text, fontSize: 20, fontWeight: '600' }}>{stateLabel(r.signal.state)}</Text>
+            {r.signal.level !== null && (
+              <Text style={body}>Cancelled by a close {r.signal.state > 0 ? 'below' : 'above'} {money(r.signal.level)}</Text>
+            )}
+            <View style={{ marginTop: 8 }}>
+              <Row head cells={['Date (y-m-d)', 'Signal', 'Type', 'Setup']} />
+              {r.signal.events.map((e) => (
+                <Row key={e.date} cells={[e.date.slice(2), stateLabel(e.state), e.event, e.setup || '–']} />
+              ))}
+            </View>
+          </Card>
+
+          <Card title="Chaos check">
+            <Text style={body}>
+              {r.chaos.nonlinear_structure && r.chaos.horizon_days
+                ? `Found repeatable non-random structure. It fades after about ${r.chaos.horizon_days.toFixed(1)} days.`
+                : 'No chaotic structure that can be told apart from random noise.'}
+            </Text>
+            <Text style={small}>Surrogate test p = {r.chaos.p_value.toFixed(2)}; Lyapunov exponent {r.chaos.lyapunov.toFixed(2)} per day</Text>
+          </Card>
+
+          {r.track_record.length > 0 && (
+            <Card title="Live track record">
+              <Row head cells={['Horizon', 'Forecasts', 'In range', 'Avg miss', 'No-change miss']} />
+              {r.track_record.map((x) => (
+                <Row key={x.h} cells={[horizonLabel(x.h), String(x.n), pct(x.in_band, 0), money(x.mae), money(x.random_walk_mae)]} />
+              ))}
+            </Card>
+          )}
+
+          {isHostedPage ? <CheckForUpdate /> : (
+            <Pressable onPress={retrain} disabled={d.refreshing} accessibilityRole="button"
+              style={{ backgroundColor: t.series, opacity: d.refreshing ? 0.5 : 1, borderRadius: 10, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: '#ffffff', fontSize: 16, fontWeight: '600' }}>
+                {d.refreshing ? 'Training…' : 'Fetch latest and retrain'}
+              </Text>
+            </Pressable>
+          )}
+          <Text style={[small, { marginTop: 12 }]}>
+            Trained {new Date(r.updated).toLocaleString()} on {r.days.toLocaleString()} days ({r.added} new, {r.revised} revised).
+            {isHostedPage ? ' ' : ' Retrains daily. '}Not financial advice.
+          </Text>
+        </>
+      )}
+    </ScrollView>
+  );
+}

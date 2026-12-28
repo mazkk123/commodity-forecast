@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Commodity Forecast",
+    "slug": "commodity-forecast",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.example.commodityforecast"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#1757ac",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.example.commodityforecast"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}
