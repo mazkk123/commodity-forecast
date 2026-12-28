@@ -39,7 +39,8 @@ figure 1.7, is on a bar the book's own text says to skip. Figure 1.6 matches onl
 if one bar's low is a drawing slip; as printed, its first buy comes 5 bars later.
 Figures 1.7 and 1.8 are unit tests. "One signal per swing" is inferred from the charts.
 
-Not used: the operating plan (stops, splitting capital), which is about risk.
+The operating plan (stops, splitting capital) is about risk, not prediction; see
+"Stop-loss guide".
 
 ### Did the real rules forecast better? No.
 Same data, up to 2,500 days, 14 markets, 3 horizons. Error relative to "no change":
@@ -60,6 +61,61 @@ right 51% of the time (331 of 654), down from 58%.
 This took two runs. The first (average 1.006) included the distance from the last
 signal price, our own input, which can now drift for a year. It was dropped on
 principle; the average stayed 1.006. We kept the book's rules and stopped there.
+
+## More past data, tested (28 Dec 2026)
+Each market was learning alone from at most 10 years. Two tests, with the rules for
+adopting them fixed before the results were seen (14 markets, 3 horizons, up to
+2,500 days each):
+
+1. **Direction, one shared model: rejected.** Trained on the 14 markets plus 55
+   others (381,000 more days: metal, energy and crop funds, miners, currencies,
+   share indexes, coins) with six price trends up to a year long, season of the
+   year, distance from the yearly high and low, dollar, shares and VIX. Average
+   error against "no change" was 1.001 (separate models: 1.006), but it was better
+   in only 18 cases and worse in 21, and needed to win both. Nothing proven; best
+   p = 0.002 (iron ore, 5 days) against the 0.0012 needed.
+2. **Width of the range: adopted.** How big moves will be is predictable. One
+   volatility model (`ranges.py`) learns from daily high-low ranges, volatility over
+   several spans and the VIX. The version in the app uses only feeds it already
+   had. Range score (width plus a penalty for misses) improved in 38 of 42 cases,
+   by 1.3% on average and 2-4% for oil; ranges are 1.8% narrower and hold 79.6%.
+
+So more price history of the same kind is not what is missing. Data that might add
+something, none of it free in daily form: futures curves with history, Chinese port
+stocks and steel output, traders' positions (CFTC, weekly and free, but its site is
+blocked from the build machine), shipping rates and exchange inventories.
+
+## Stop-loss guide (28 Dec 2026)
+`stops.py` follows the book's plan: lose at most one "profit factor" (PF), tighten
+the stop at 0.5, 0.8, 1 and 1.2 PF of profit, then keep 40% of the best profit from
+2 PF on; the quick version takes profit at 1 PF. The book sets PF at 30% of the
+margin deposit. We have no margin feed, so PF is 4 typical daily moves: our own
+stand-in, judged by eye from the book's grain charts and not tuned on results.
+
+Every past signal, held until its stop or the opposite reversal, before costs
+(signals in one trend overlap: iron ore's 54 come from about 16 trends; so these are not independent, nor a portfolio return):
+
+| Market | Signals | Made money | Average with stops / without | Worst with / without |
+|---|---|---|---|---|
+| Iron ore 62% Fe | 54 | 61% | +10.7% / +23.7% | -8.4% / -31.1% |
+| Copper | 649 | 33% | -0.4% / -0.3% | -25.0% / -23.3% |
+| Gold | 609 | 34% | -0.2% / -0.5% | -9.9% / -16.9% |
+| Silver | 701 | 32% | -0.5% / -1.2% | -29.1% / -32.3% |
+| Brent crude | 188 | 37% | -0.7% / -1.7% | -27.9% / -104.9% |
+| WTI crude | 196 | 37% | -2.1% / -4.5% | -30.7% / -104.3% |
+| Bitcoin | 324 | 41% | +9.8% / +16.9% | -29.9% / -53.6% |
+| Ethereum | 260 | 42% | +5.2% / +6.4% | -32.3% / -105.4% |
+| BNB | 264 | 45% | +4.3% / +11.7% | -52.5% / -51.7% |
+| Solana | 211 | 43% | +22.8% / +37.2% | -45.8% / -114.1% |
+| XRP | 220 | 32% | +0.9% / -3.7% | -54.3% / -182.2% |
+| Cardano | 281 | 36% | +2.6% / +8.4% | -34.5% / -119.7% |
+| Dogecoin | 236 | 40% | +1.4% / +10.2% | -67.1% / -403.6% |
+| Litecoin | 345 | 37% | +3.1% / +9.9% | -42.4% / -51.5% |
+
+Stops cut the worst loss in 12 of 14 markets (not copper or BNB, where prices jumped
+past the stop). They did not turn losing signals into
+winning ones: copper, gold, silver, Brent and WTI still lost on average. Crypto gains
+come mostly from its long rise.
 
 ## Earlier results, with the guessed rules (last ~1,600-2,500 trading days, walk-forward)
 Error relative to "no change"; below 1.000 is better.

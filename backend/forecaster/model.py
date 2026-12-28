@@ -73,6 +73,8 @@ class Dataset:
     embedding: tuple
     signals: pd.DataFrame
     z: np.ndarray        # daily returns in volatility units
+    r: np.ndarray        # daily log returns, calendar effect removed
+    band: np.ndarray     # like scale, but the best guess of the size of the move
 
 
 def factor_features(dates: pd.Index, factors: dict[str, pd.Series], lag_days: int = 1) -> np.ndarray:
@@ -95,15 +97,18 @@ def factor_features(dates: pd.Index, factors: dict[str, pd.Series], lag_days: in
     return np.clip(np.column_stack(cols), -10, 10) if cols else np.empty((len(dates), 0))
 
 
-def build(bars: pd.DataFrame, h: int, monthly: bool = False, factors: dict | None = None) -> Dataset:
+def build(bars: pd.DataFrame, h: int, monthly: bool = False, factors: dict | None = None,
+          ranges=None) -> Dataset:
     """bars: high, low, close by date; oldest first; strictly positive.
     monthly: the contract settles on a monthly average (see month_cycle).
-    factors: outside influences, name -> daily closes by date."""
+    factors: outside influences, name -> daily closes by date.
+    ranges: a RangeModel, which sets the width of the forecast range."""
     x = np.log(bars["close"].to_numpy(float))
     n = len(x)
     today, ahead = month_cycle(x, bars.index, h) if monthly else (np.ones(n), np.ones(n))
     # volatility with the calendar effect taken out, then put back for the days ahead
-    vol = ewma_vol(np.cumsum(np.diff(x, prepend=x[0]) / today))
+    r = np.diff(x, prepend=x[0]) / today
+    vol = ewma_vol(np.cumsum(r))
     # returns scaled by *yesterday's* volatility
     z = np.zeros(n)
     z[1:] = np.clip(np.diff(x) / (vol[:-1] * today[1:]), -6, 6)
@@ -126,7 +131,10 @@ def build(bars: pd.DataFrame, h: int, monthly: bool = False, factors: dict | Non
                          sig["prelim"], analog / np.sqrt(h), div,
                          mom(1), mom(5), mom(20), mom(60), np.log(vol / ewma_vol(x, 120))])
     X = np.column_stack([np.clip(X.astype(float), -10, 10), factor_features(bars.index, factors or {})])
-    return Dataset(x, vol, X, y, scale, h, (m, tau), sig, z)
+    ds = Dataset(x, vol, X, y, scale, h, (m, tau), sig, z, r, scale)
+    if ranges is not None:
+        ds.band = scale * ranges.factor(bars, r, h)
+    return ds
 
 
 class Hybrid:
@@ -162,9 +170,9 @@ class Hybrid:
             n_eff = max(len(held) / h, 2)
             t2 = slope**2 * spp / np.mean((y - slope * p) ** 2) * n_eff / len(held)
             self.trust = float(np.clip(slope, 0, 1) * max(0.0, 1 - 1 / t2))
-        # conformal-style band from held-out errors
-        self.errors = np.sort(np.abs(y - self.trust * p))
-        self.q = float(np.quantile(np.abs(y - self.trust * p), COVERAGE))
+        # conformal-style band from held-out errors, in units of the expected move
+        self.errors = np.sort(np.abs(y - self.trust * p) * (ds.scale / ds.band)[rows][cut:])
+        self.q = float(np.quantile(self.errors, COVERAGE))
         self.models = [m.fit(ds.X[rows], ds.y[rows]) for m in self._learners()]
         return self
 
@@ -176,7 +184,8 @@ class Hybrid:
         """Probability that the price is higher h days on: how often held-out errors,
         taken as equally likely either way, would leave the forecast above zero.
         Exactly 50% when the model has shown no skill."""
-        move = self.trust * self._raw(self.models, ds.X[np.atleast_1d(t)])
+        t = np.atleast_1d(t)
+        move = self.trust * self._raw(self.models, ds.X[t]) * ds.scale[t] / ds.band[t]
         beyond = 1 - np.searchsorted(self.errors, np.abs(move), side="right") / len(self.errors)
         return np.where(move > 0, 1 - beyond / 2, np.where(move < 0, beyond / 2, 0.5))
 
@@ -184,4 +193,4 @@ class Hybrid:
         """Return (expected log-return, half-width of the band) for row(s) t."""
         t = np.atleast_1d(t)
         return (self.trust * self._raw(self.models, ds.X[t]) * ds.scale[t],
-                self.q * ds.scale[t])
+                self.q * ds.band[t])

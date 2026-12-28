@@ -4,6 +4,7 @@ import { isHostedPage, load, requestRefresh, type Detail } from './api';
 import { Chart } from './Chart';
 import { Scorecard } from './Scorecard';
 import { horizonLabel, money, pct, signed, stateLabel, trendLabel, useTheme } from './theme';
+import { StopGuide } from './StopGuide';
 import { Card, CheckForUpdate, Row } from './ui';
 
 // The book's pattern codes, in plain words
@@ -119,6 +120,8 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
               ))}
             </View>
           </Card>
+
+          {!!r.plan && <StopGuide plan={r.plan} monthlyRoll={d.monthly_roll} />}
 
           <Card title="Outside influences">
             <Text style={small}>The model also learns from these, using only values from before the day it forecasts from.</Text>
