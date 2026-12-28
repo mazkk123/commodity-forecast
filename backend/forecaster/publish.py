@@ -28,7 +28,7 @@ def main(out: str, refresh: bool = True) -> None:
                 failed.append(id)
     if all(api.store.report(id) is None for id in INSTRUMENTS):
         sys.exit("No forecasts available; page not built.")
-    data = {"/commodities": api.commodities()} | {f"/commodities/{id}": api.commodity(id) for id in INSTRUMENTS}
+    data = {"/commodities": api.commodities(), "/calls": api.buy_sell_calls()} | {f"/commodities/{id}": api.commodity(id) for id in INSTRUMENTS}
 
     dist = Path(__file__).resolve().parents[2] / "mobile" / "dist"
     html = (dist / "index.html").read_text()

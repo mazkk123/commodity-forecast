@@ -164,6 +164,7 @@ class Hybrid:
             t2 = slope**2 * spp / np.mean((y - slope * p) ** 2) * n_eff / len(held)
             self.trust = float(np.clip(slope, 0, 1) * max(0.0, 1 - 1 / t2))
         # conformal-style band from held-out errors
+        self.errors = np.sort(np.abs(y - self.trust * p))
         self.q = float(np.quantile(np.abs(y - self.trust * p), COVERAGE))
         self.models = [m.fit(ds.X[rows], ds.y[rows]) for m in self._learners()]
         return self
@@ -171,6 +172,14 @@ class Hybrid:
     @staticmethod
     def _raw(models, X):
         return np.mean([m.predict(X) for m in models], axis=0)
+
+    def chance_up(self, ds: Dataset, t) -> np.ndarray:
+        """Probability that the price is higher h days on: how often held-out errors,
+        taken as equally likely either way, would leave the forecast above zero.
+        Exactly 50% when the model has shown no skill."""
+        move = self.trust * self._raw(self.models, ds.X[np.atleast_1d(t)])
+        beyond = 1 - np.searchsorted(self.errors, np.abs(move), side="right") / len(self.errors)
+        return np.where(move > 0, 1 - beyond / 2, np.where(move < 0, beyond / 2, 0.5))
 
     def predict(self, ds: Dataset, t):
         """Return (expected log-return, half-width of the band) for row(s) t."""

@@ -50,7 +50,8 @@ def refresh(store: Store, id: str, fetch=data.fetch, fetch_factor=data.fetch_fac
         model = Hybrid().fit(ds, len(bars) - 1)
         mean, half = (float(v[0]) for v in model.predict(ds, len(bars) - 1))
         f = {"h": h, "price": price, "median": price * np.exp(mean), "low": price * np.exp(mean - half),
-             "high": price * np.exp(mean + half), "trust": model.trust}
+             "high": price * np.exp(mean + half), "trust": model.trust,
+             "raw_up": float(model.chance_up(ds, len(bars) - 1)[0])}
         store.add_forecast(id, origin, h, f)
         forecasts.append(f)
         tests.append(with_prices(walk_forward(ds), bars, h))

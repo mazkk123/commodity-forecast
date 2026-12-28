@@ -91,6 +91,18 @@ Factor values are at least a day old on purpose. With same-day values iron ore a
 1 day scores 0.974 (p = 0.004), but shares such as Vale close hours after the iron
 ore price is set, so nobody could have traded on them. With day-old values: 0.994 (p = 0.24).
 
+### Buy and sell calls at 70% (added 28 Dec 2026)
+The model's raw claims were overconfident. Over all 14 markets and 3 horizons,
+raw claims of 70% or more were right 58% of the time (355 of 614). By market this
+ran from 16% (XRP, 20 days) to 68% (iron ore, 5 days).
+
+`calls.py` scales every claim back by one factor fitted to past results (0.33 on
+this data). Fitted on the first half and checked on the second: claims averaging
+53% came true 52% of the time, 57% came true 55%, 61% came true 55% (73 cases).
+A corrected 70% needs a raw claim of 93%; the highest ever seen was 87%. So "None
+today" is the expected answer until the model finds real skill. Lowering the
+threshold or removing the correction would produce calls, but not better ones.
+
 ### Iron ore traps found
 - Raw data seemed to give a proven edge (1 day: 0.977, p = 0.003). It was the
   jump when Yahoo switches contract each month, which cannot be traded. Inside a
@@ -107,7 +119,8 @@ ore price is set, so nobody could have traded on them. With day-old values: 0.99
 - [x] 4. Mobile app
 - [x] 5. Verify iron ore, copper, gold and silver on the Yahoo feed
 - [ ] 6. Correct the rules against the book and re-test once
-- [ ] 7. Host the server; build and sign the app for the stores
+- [x] 7. Host it: retrains daily on GitHub and installs from Safari
+- [ ] 7b. App Store build (needs a paid Apple Developer account)
 - [ ] 8. Licensed price feed before any public release (Yahoo's feed is unofficial)
 
 Tuning rules repeatedly until a backtest looks good will produce a model that

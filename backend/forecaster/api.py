@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from . import service
+from . import calls, service
 from .data import INSTRUMENTS, remove_rolls
 from .store import Store
 
@@ -83,12 +83,18 @@ def commodities():
         s = {k: r[k] for k in ("updated", "origin", "price", "change")} | {
             "state": r["signal"]["state"],
             "range_20d": r["forecasts"][-1]["high"] / r["forecasts"][-1]["median"] - 1,
-            # expected move, only where the forecast has beaten "no change" in testing
-            "proven": [{"h": f["h"], "move": f["median"] / f["price"] - 1}
-                       for f, b in zip(r["forecasts"], r["backtest"]) if b["beats_random_walk"]],
         } if r else None
         out.append(head(id) | {"summary": s})
     return out
+
+
+def reports() -> dict:
+    return {(id, i.name): r for id, i in INSTRUMENTS.items() if (r := store.report(id))}
+
+
+@app.get("/calls")
+def buy_sell_calls():
+    return calls.summary(reports())
 
 
 @app.get("/commodities/{id}")
@@ -98,6 +104,9 @@ def commodity(id: str):
         return h | {"report": None}
     bars = store.bars(id)
     recent = bars["close"].tail(120)
+    factor = calls.correction(list(reports().values()))
+    for f in r["forecasts"]:
+        f["chance_up"] = calls.corrected(f.get("raw_up", 0.5), factor)
     return h | {"report": r | {"history": [{"date": d, "close": c} for d, c in recent.items()],
                                "track_record": store.track_record(
                                    id, remove_rolls(bars) if INSTRUMENTS[id].monthly_roll else bars)}}

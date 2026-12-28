@@ -15,10 +15,12 @@ export type Head = {
 };
 export type Item = Head & {
   summary: { updated: string; origin: string; price: number; change: number; state: number;
-    range_20d: number; proven: { h: number; move: number }[];
+    range_20d: number;
   } | null;
 };
-export type Forecast = { h: number; price: number; median: number; low: number; high: number; trust: number };
+export type Forecast = { h: number; price: number; median: number; low: number; high: number; trust: number; chance_up: number };
+export type Call = { id: string; name: string; h: number; side: 'buy' | 'sell'; chance: number };
+export type Calls = { threshold: number; calls: Call[]; closest: Call[]; past_claims: number; past_right: number };
 export type Score = { rmse_vs_random_walk: number; direction_hit_rate: number | null; dm_p: number };
 export type Backtest = {
   h: number; n: number; hybrid: Score; formula_only: Score; chaos_only: Score;

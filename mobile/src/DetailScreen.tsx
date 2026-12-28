@@ -73,9 +73,9 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
               </Text>
             )}
             <View style={{ marginTop: 12 }}>
-              <Row head cells={[d.note.includes('every day') ? 'Days ahead' : 'Trading days', 'Low', 'Middle', 'High']} />
+              <Row head cells={[d.note.includes('every day') ? 'Days ahead' : 'Trading days', 'Low', 'High', 'Chance up']} />
               {r.forecasts.map((f) => (
-                <Row key={f.h} cells={[horizonLabel(f.h), money(f.low), money(f.median), money(f.high)]} />
+                <Row key={f.h} cells={[horizonLabel(f.h), money(f.low), money(f.high), pct(f.chance_up, 0)]} />
               ))}
             </View>
           </Card>
@@ -84,7 +84,7 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
             <Text style={body}>
               {anyEdge
                 ? 'At one or more horizons the model beat “tomorrow equals today” by more than luck would explain in past testing.'
-                : 'Not yet. In past testing the model did not reliably beat “tomorrow equals today”. Use the range, not the middle value.'}
+                : 'Not yet. In past testing the model did not reliably beat “tomorrow equals today”. Rely on the range, not the direction.'}
             </Text>
             <View style={{ marginTop: 8 }}>
               <Row head cells={['Horizon', 'Error vs no-change', 'In range', 'Proven']} />
@@ -119,7 +119,7 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
                 <Text style={{ flex: 1, fontSize: 12, color: t.muted, textAlign: 'right' }}>1 day</Text>
                 <Text style={{ flex: 1, fontSize: 12, color: t.muted, textAlign: 'right' }}>20 days</Text>
               </View>
-              {r.factors.map((x) => (
+              {(r.factors ?? []).map((x) => (
                 <View key={x.name} style={{ flexDirection: 'row', paddingVertical: 7, borderTopWidth: 1, borderTopColor: t.line }}>
                   <Text style={{ flex: 2, fontSize: 14, color: t.text }}>{x.name}</Text>
                   <Text style={{ flex: 1, fontSize: 14, color: t.text, textAlign: 'right' }}>{signed(x.change_1d)}</Text>

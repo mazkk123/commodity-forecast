@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from itertools import pairwise
 
 import numpy as np
 
@@ -41,10 +42,12 @@ def walk_forward(ds: Dataset, refit_every: int = 21, max_test: int = 1250) -> di
     start = max(MIN_ROWS, n - h - max_test)
     if start >= n - h - 50:
         raise ValueError("not enough history to backtest")
-    pred, half, trust = [], [], []
+    pred, half, trust, up = [], [], [], []
     for T in range(start, n - h, refit_every):
         model = Hybrid().fit(ds, T)
-        p, w = model.predict(ds, np.arange(T, min(T + refit_every, n - h)))
+        days = np.arange(T, min(T + refit_every, n - h))
+        p, w = model.predict(ds, days)
+        up.append(model.chance_up(ds, days))
         pred.append(p); half.append(w); trust.append(model.trust)
     pred, half = np.concatenate(pred), np.concatenate(half)
     t = np.arange(start, start + len(pred))
@@ -59,6 +62,11 @@ def walk_forward(ds: Dataset, refit_every: int = 21, max_test: int = 1250) -> di
     last = len(pred) - 1
     out["recent"] = [{"i": int(t[k]), "forecast": float(pred[k]), "half": float(half[k]), "actual": float(actual[k])}
                      for k in range(last, max(last - 10 * h, -1), -h)]
+    up = np.concatenate(up)
+    claim, right = np.maximum(up, 1 - up), (up > 0.5) == (actual > 0)
+    groups = [(claim > lo) & (claim <= hi) for lo, hi in pairwise((0.5, 0.55, 0.6, 0.65, 0.7, 1.0))]
+    out["reliability"] = [{"claimed": float(claim[g].mean()), "n": int(g.sum()), "right": int(right[g].sum())}
+                          for g in groups if g.any()]
     s = out["hybrid"]
     out["beats_random_walk"] = bool(s["dm_p"] < PROVEN_P and s["rmse_vs_random_walk"] < 1)
     return out
