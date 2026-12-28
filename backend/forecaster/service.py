@@ -1,9 +1,12 @@
 """Daily cycle: fetch -> store revisions -> retrain -> forecast -> score."""
 from __future__ import annotations
 
+import logging
+import time
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
+import pandas as pd
 
 from . import chaos, data
 from .backtest import walk_forward
@@ -11,9 +14,26 @@ from .model import HORIZONS, MIN_ROWS, Hybrid, build
 from .store import Store, now
 
 REFRESH_EVERY = timedelta(hours=24)
+FACTOR_REUSE = 3600   # seconds; markets share most of their outside influences
+_factor_time: dict[tuple, float] = {}
 
 
-def refresh(store: Store, id: str, fetch=data.fetch) -> dict:
+def factor_bars(store: Store, ticker: str, fetch=data.fetch_factor) -> pd.DataFrame:
+    """Latest closes of an outside influence; the saved copy if its feed is down."""
+    key, seen = f"factor:{ticker}", (store.path, ticker)
+    if time.time() - _factor_time.get(seen, 0) > FACTOR_REUSE:
+        try:
+            store.upsert_bars(key, fetch(ticker))
+            _factor_time[seen] = time.time()
+        except Exception:
+            logging.getLogger("forecaster").exception("factor feed failed: %s", ticker)
+    bars = store.bars(key)
+    if bars.empty:
+        raise ValueError(f"no history for {data.FACTORS[ticker]}")
+    return bars
+
+
+def refresh(store: Store, id: str, fetch=data.fetch, fetch_factor=data.fetch_factor) -> dict:
     inst = data.INSTRUMENTS[id]
     bars, live = fetch(inst)
     added, revised = store.upsert_bars(id, bars)
@@ -22,10 +42,11 @@ def refresh(store: Store, id: str, fetch=data.fetch) -> dict:
         raise ValueError(f"{inst.name}: {len(bars)} days of history, need {MIN_ROWS}")
 
     model_bars = data.remove_rolls(bars) if inst.monthly_roll else bars
+    factors = {t: factor_bars(store, t, fetch_factor)["close"] for t in inst.factors}
     origin, price = bars.index[-1], float(bars["close"].iloc[-1])
     forecasts, tests = [], []
     for h in HORIZONS:
-        ds = build(model_bars, h, inst.monthly_roll)
+        ds = build(model_bars, h, inst.monthly_roll, factors)
         model = Hybrid().fit(ds, len(bars) - 1)
         mean, half = (float(v[0]) for v in model.predict(ds, len(bars) - 1))
         f = {"h": h, "price": price, "median": price * np.exp(mean), "low": price * np.exp(mean - half),
@@ -43,6 +64,8 @@ def refresh(store: Store, id: str, fetch=data.fetch) -> dict:
                    "level": float(last["level"]) if last["state"] else None,
                    "events": [{"date": d, "event": e["event"], "state": int(e["state"]), "setup": e["setup"]}
                               for d, e in events.tail(6).iloc[::-1].iterrows()]},
+        "factors": [{"name": data.FACTORS[t], "date": c.index[-1], "change_1d": float(c.iloc[-1] / c.iloc[-2] - 1),
+                     "change_20d": float(c.iloc[-1] / c.iloc[-21] - 1)} for t, c in factors.items()],
         "backtest": tests, "chaos": chaos.chaos_test(ds.z[-2000:], *ds.embedding)}
     store.save_report(id, body)
     return body

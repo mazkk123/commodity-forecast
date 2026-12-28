@@ -111,6 +111,24 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
             </View>
           </Card>
 
+          <Card title="Outside influences">
+            <Text style={small}>The model also learns from these, using only values from before the day it forecasts from.</Text>
+            <View style={{ marginTop: 8 }}>
+              <View style={{ flexDirection: 'row', paddingVertical: 7 }}>
+                <Text style={{ flex: 2, fontSize: 12, color: t.muted }}>Influence</Text>
+                <Text style={{ flex: 1, fontSize: 12, color: t.muted, textAlign: 'right' }}>1 day</Text>
+                <Text style={{ flex: 1, fontSize: 12, color: t.muted, textAlign: 'right' }}>20 days</Text>
+              </View>
+              {r.factors.map((x) => (
+                <View key={x.name} style={{ flexDirection: 'row', paddingVertical: 7, borderTopWidth: 1, borderTopColor: t.line }}>
+                  <Text style={{ flex: 2, fontSize: 14, color: t.text }}>{x.name}</Text>
+                  <Text style={{ flex: 1, fontSize: 14, color: t.text, textAlign: 'right' }}>{signed(x.change_1d)}</Text>
+                  <Text style={{ flex: 1, fontSize: 14, color: t.text, textAlign: 'right' }}>{signed(x.change_20d)}</Text>
+                </View>
+              ))}
+            </View>
+          </Card>
+
           <Card title="Chaos check">
             <Text style={body}>
               {r.chaos.nonlinear_structure && r.chaos.horizon_days

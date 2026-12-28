@@ -21,7 +21,8 @@ export const useTheme = (): Theme => {
 
 // Cents are noise on five-digit prices, and would not fit the tables on a phone.
 export const money = (v: number) => {
-  const digits = Math.abs(v) >= 10000 ? 0 : 2;
+  const size = Math.abs(v);
+  const digits = size >= 10000 ? 0 : size >= 1 || size === 0 ? 2 : 4;
   return v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 };
 export const pct = (v: number, digits = 1) => `${(v * 100).toFixed(digits)}%`;

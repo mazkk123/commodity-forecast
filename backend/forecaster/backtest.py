@@ -5,7 +5,13 @@ import math
 
 import numpy as np
 
-from .model import FEATURES, MIN_ROWS, Dataset, Hybrid
+from .data import INSTRUMENTS
+from .model import FEATURES, HORIZONS, MIN_ROWS, Dataset, Hybrid
+
+
+# Every market and horizon is a separate chance to look good by luck, so the usual
+# 5% is shared between them (Bonferroni): with 14 markets x 3 horizons, about 0.1%.
+PROVEN_P = 0.05 / (len(INSTRUMENTS) * len(HORIZONS))
 
 
 def diebold_mariano(e_model: np.ndarray, e_base: np.ndarray, h: int) -> tuple[float, float]:
@@ -54,5 +60,5 @@ def walk_forward(ds: Dataset, refit_every: int = 21, max_test: int = 1250) -> di
     out["recent"] = [{"i": int(t[k]), "forecast": float(pred[k]), "half": float(half[k]), "actual": float(actual[k])}
                      for k in range(last, max(last - 10 * h, -1), -h)]
     s = out["hybrid"]
-    out["beats_random_walk"] = bool(s["dm_p"] < 0.05 and s["rmse_vs_random_walk"] < 1)
+    out["beats_random_walk"] = bool(s["dm_p"] < PROVEN_P and s["rmse_vs_random_walk"] < 1)
     return out

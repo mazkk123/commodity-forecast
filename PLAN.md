@@ -50,13 +50,46 @@ Error relative to "no change"; below 1.000 is better.
 | Bitcoin | 1 / 5 / 20 d | 1.001 / 1.003 / 1.006 | 1.016 / 1.022 / 1.021 | 1.000 / 1.002 / 1.007 | 0.63 / 0.86 / 0.90 | 79-80% |
 | Ethereum | 1 / 5 / 20 d | 1.000 / 1.002 / 1.003 | 1.024 / 1.032 / 1.052 | 1.000 / 1.000 / 1.003 | 0.33 / 0.68 / 0.95 | 79-81% |
 
-No horizon is a proven improvement (needs p < 0.05), and no commodity passes the
+The table above is prices only. No horizon is a proven improvement, and no commodity passes the
 chaos test (iron ore p = 0.32, copper 0.05, gold 0.20, silver 0.18, Brent 0.13,
 WTI 0.46, Bitcoin 0.80, Ethereum 0.54). The ranges are dependable; the direction is not.
 
 Iron ore, Brent and WTI feeds have closes only (93% of iron ore days have no
 high/low), so the One-Way rules ran on 5-day bars built from closes. Copper, gold,
 silver, Bitcoin and Ethereum used true daily highs and lows.
+
+### Outside influences (added 28 Dec 2026)
+Each market also learns from daily moves in related markets: the dollar, US
+yields, VIX, US and Chinese shares, steel makers, miners, oil companies, copper,
+gold, and Bitcoin/Ethereum for the smaller coins. Chinese steel output and port
+stocks have no free daily feed, so miners, steel and Chinese shares stand in.
+
+Error relative to "no change" at 1 / 5 / 20 days, before and after:
+
+| Market | Prices only | With outside influences |
+|---|---|---|
+| iron-ore | 0.994 / 0.985 / 1.013 | 0.994 / 0.974 / 1.005 |
+| copper | 1.000 / 1.000 / 1.000 | 1.000 / 1.000 / 1.000 |
+| gold | 1.000 / 1.002 / 1.022 | 1.001 / 1.000 / 1.010 |
+| silver | 1.000 / 0.999 / 1.001 | 1.000 / 1.001 / 0.998 |
+| brent | 1.000 / 1.001 / 0.943 | 1.001 / 1.004 / 0.934 |
+| wti | 1.000 / 1.000 / 1.001 | 0.998 / 1.000 / 0.989 |
+| bitcoin | 1.000 / 1.002 / 1.007 | 1.000 / 1.001 / 1.004 |
+| ethereum | 1.000 / 1.000 / 1.003 | 1.000 / 1.000 / 1.015 |
+| bnb | 1.000 / 1.004 / 1.013 | 1.000 / 1.000 / 1.014 |
+| solana | 1.001 / 1.000 / 1.000 | 1.000 / 1.000 / 1.000 |
+| xrp | 1.000 / 1.009 / 1.013 | 1.001 / 1.004 / 1.002 |
+| cardano | 1.000 / 1.002 / 1.003 | 1.001 / 1.000 / 1.004 |
+| dogecoin | 1.001 / 1.002 / 1.000 | 1.002 / 1.001 / 1.016 |
+| litecoin | 1.000 / 1.000 / 1.000 | 1.001 / 1.000 / 1.000 |
+
+Better in 16 of 42 cases, worse in 12, the same in 14; average 1.0005 before and
+0.9994 after. Best p-value 0.053 (iron ore, 5 days). "Proven" now needs p < 0.0012, the
+usual 5% shared across 42 tests, because otherwise about two would pass by luck.
+
+Factor values are at least a day old on purpose. With same-day values iron ore at
+1 day scores 0.974 (p = 0.004), but shares such as Vale close hours after the iron
+ore price is set, so nobody could have traded on them. With day-old values: 0.994 (p = 0.24).
 
 ### Iron ore traps found
 - Raw data seemed to give a proven edge (1 day: 0.977, p = 0.003). It was the

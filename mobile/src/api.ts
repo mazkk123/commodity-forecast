@@ -35,6 +35,7 @@ export type Report = {
     state: number; level: number | null;
     events: { date: string; event: string; state: number; setup: string }[];
   };
+  factors: { name: string; date: string; change_1d: number; change_20d: number }[];
   chaos: { lyapunov: number; p_value: number; nonlinear_structure: boolean; horizon_days: number | null };
   track_record: { h: number; n: number; in_band: number; mae: number; random_walk_mae: number }[];
 };

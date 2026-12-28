@@ -14,7 +14,7 @@ from pathlib import Path
 from . import api, service
 from .data import INSTRUMENTS
 
-ABOUT = ("Price forecast dashboard for iron ore, copper, gold, silver, oil, Bitcoin and Ethereum. Pick one to see "
+ABOUT = ("Price forecast dashboard for iron ore, copper, gold, silver, oil, Bitcoin, Ethereum and other cryptocurrencies. Pick one to see "
          "its price chart, 80% forecast range for 1, 5 and 20 trading days, One-Way Formula signal and "
          "how the model did in past testing. Clean mobile layout with light and dark themes.")
 

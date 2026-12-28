@@ -62,7 +62,7 @@ function ListScreen({ onOpen }: { onOpen: (id: string) => void }) {
 
   return (
     <FlatList
-      data={items} keyExtractor={(i) => i.id} contentContainerStyle={{ padding: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}
+      initialNumToRender={50} data={items} keyExtractor={(i) => i.id} contentContainerStyle={{ padding: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}
       refreshControl={<RefreshControl refreshing={busy} onRefresh={reload} />}
       ListHeaderComponent={
         <View style={{ marginBottom: 12 }}>

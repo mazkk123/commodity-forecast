@@ -22,18 +22,40 @@ class Instrument:
     ref: str      # ticker or URL
     note: str
     monthly_roll: bool = False  # feed switches to the next contract each month
+    factors: tuple = ()         # outside influences: keys of FACTORS
 
 
 _EIA = "https://raw.githubusercontent.com/datasets/oil-prices/main/data/{}-daily.csv"
+_DAILY = "Spot price, trades every day (UTC close)"
+# Outside influences, all daily closes from Yahoo. Chinese steel output and port
+# stocks have no free daily feed, so miners, steel and Chinese shares stand in.
+FACTORS = {
+    "DX-Y.NYB": "US dollar index", "^TNX": "US 10-year yield", "^VIX": "Market fear (VIX)",
+    "^GSPC": "US shares (S&P 500)", "^IXIC": "US tech shares (Nasdaq)", "FXI": "Chinese shares (FXI)",
+    "SLX": "Steel makers (SLX)", "VALE": "Vale (iron ore miner)", "BHP": "BHP (miner)",
+    "XLE": "Oil companies (XLE)", "HG=F": "Copper", "GC=F": "Gold", "BTC-USD": "Bitcoin", "ETH-USD": "Ethereum",
+}
+_METALS = ("DX-Y.NYB", "^TNX", "^VIX", "^GSPC")
+_OIL = ("XLE", "DX-Y.NYB", "^GSPC", "^VIX", "HG=F")
+_CRYPTO = ("^IXIC", "DX-Y.NYB", "^VIX", "GC=F")
+_ALTS = ("BTC-USD", "ETH-USD", *_CRYPTO)
 INSTRUMENTS = {i.id: i for i in [
-    Instrument("iron-ore", "Iron ore 62% Fe", "USD/t", "yahoo", "TIO=F", "CME futures, CFR China", monthly_roll=True),
-    Instrument("copper", "Copper", "USD/lb", "yahoo", "HG=F", "COMEX futures"),
-    Instrument("gold", "Gold", "USD/oz", "yahoo", "GC=F", "COMEX futures"),
-    Instrument("silver", "Silver", "USD/oz", "yahoo", "SI=F", "COMEX futures"),
-    Instrument("bitcoin", "Bitcoin", "USD", "yahoo", "BTC-USD", "Spot price, trades every day (UTC close)"),
-    Instrument("ethereum", "Ethereum", "USD", "yahoo", "ETH-USD", "Spot price, trades every day (UTC close)"),
-    Instrument("brent", "Brent crude", "USD/bbl", "csv", _EIA.format("brent"), "EIA spot, daily close"),
-    Instrument("wti", "WTI crude", "USD/bbl", "csv", _EIA.format("wti"), "EIA spot, daily close"),
+    Instrument("iron-ore", "Iron ore 62% Fe", "USD/t", "yahoo", "TIO=F", "CME futures, CFR China", monthly_roll=True,
+               factors=("VALE", "BHP", "SLX", "FXI", "HG=F", "DX-Y.NYB")),
+    Instrument("copper", "Copper", "USD/lb", "yahoo", "HG=F", "COMEX futures",
+               factors=("FXI", "SLX", "DX-Y.NYB", "^GSPC", "^TNX")),
+    Instrument("gold", "Gold", "USD/oz", "yahoo", "GC=F", "COMEX futures", factors=_METALS),
+    Instrument("silver", "Silver", "USD/oz", "yahoo", "SI=F", "COMEX futures", factors=(*_METALS, "GC=F", "HG=F")),
+    Instrument("brent", "Brent crude", "USD/bbl", "csv", _EIA.format("brent"), "EIA spot, daily close", factors=_OIL),
+    Instrument("wti", "WTI crude", "USD/bbl", "csv", _EIA.format("wti"), "EIA spot, daily close", factors=_OIL),
+    Instrument("bitcoin", "Bitcoin", "USD", "yahoo", "BTC-USD", _DAILY, factors=("ETH-USD", *_CRYPTO)),
+    Instrument("ethereum", "Ethereum", "USD", "yahoo", "ETH-USD", _DAILY, factors=("BTC-USD", *_CRYPTO)),
+    Instrument("bnb", "BNB", "USD", "yahoo", "BNB-USD", _DAILY, factors=_ALTS),
+    Instrument("solana", "Solana", "USD", "yahoo", "SOL-USD", _DAILY, factors=_ALTS),
+    Instrument("xrp", "XRP", "USD", "yahoo", "XRP-USD", _DAILY, factors=_ALTS),
+    Instrument("cardano", "Cardano", "USD", "yahoo", "ADA-USD", _DAILY, factors=_ALTS),
+    Instrument("dogecoin", "Dogecoin", "USD", "yahoo", "DOGE-USD", _DAILY, factors=_ALTS),
+    Instrument("litecoin", "Litecoin", "USD", "yahoo", "LTC-USD", _DAILY, factors=_ALTS),
 ]}
 
 
@@ -85,6 +107,10 @@ def remove_rolls(bars: pd.DataFrame) -> pd.DataFrame:
     jump[new] = c[new] / c[new - 1]
     after = np.append(np.cumprod(jump[::-1])[::-1][1:], 1.0)  # rolls later than each day
     return bars.mul(after, axis=0)
+
+
+def fetch_factor(ticker: str) -> pd.DataFrame:
+    return fetch(Instrument(ticker, FACTORS[ticker], "", "yahoo", ticker, ""))[0]
 
 
 def fetch(inst: Instrument) -> tuple[pd.DataFrame, dict | None]:

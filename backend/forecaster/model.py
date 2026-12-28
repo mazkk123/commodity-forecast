@@ -75,9 +75,30 @@ class Dataset:
     z: np.ndarray        # daily returns in volatility units
 
 
-def build(bars: pd.DataFrame, h: int, monthly: bool = False) -> Dataset:
+def factor_features(dates: pd.Index, factors: dict[str, pd.Series], lag_days: int = 1) -> np.ndarray:
+    """1, 5 and 20-day moves of each outside influence, in its own volatility units.
+
+    Only closes dated at least `lag_days` before t are used. Markets close at
+    different hours, so a same-date value may postdate the price being forecast
+    and would create an edge nobody could trade. Missing history counts as "no move".
+    """
+    cols = []
+    want = (pd.to_datetime(dates) - pd.Timedelta(days=lag_days)).strftime("%Y-%m-%d")
+    for close in factors.values():
+        x = np.log(close.to_numpy(float))
+        vol = ewma_vol(x)
+        at = close.index.searchsorted(want, side="right") - 1
+        for k in (1, 5, 20):
+            move = np.zeros(len(x))
+            move[k:] = (x[k:] - x[:-k]) / (vol[k:] * np.sqrt(k))
+            cols.append(np.where(at >= 60, move[np.maximum(at, 0)], 0.0))
+    return np.clip(np.column_stack(cols), -10, 10) if cols else np.empty((len(dates), 0))
+
+
+def build(bars: pd.DataFrame, h: int, monthly: bool = False, factors: dict | None = None) -> Dataset:
     """bars: high, low, close by date; oldest first; strictly positive.
-    monthly: the contract settles on a monthly average (see month_cycle)."""
+    monthly: the contract settles on a monthly average (see month_cycle).
+    factors: outside influences, name -> daily closes by date."""
     x = np.log(bars["close"].to_numpy(float))
     n = len(x)
     today, ahead = month_cycle(x, bars.index, h) if monthly else (np.ones(n), np.ones(n))
@@ -105,7 +126,7 @@ def build(bars: pd.DataFrame, h: int, monthly: bool = False) -> Dataset:
     X = np.column_stack([formula, sig["swing"], state * np.exp(-sig["age"].to_numpy(float) / 20),
                          sig["strength"], gap, analog / np.sqrt(h), div,
                          mom(1), mom(5), mom(20), mom(60), np.log(vol / ewma_vol(x, 120))])
-    X = np.clip(X.astype(float), -10, 10)
+    X = np.column_stack([np.clip(X.astype(float), -10, 10), factor_features(bars.index, factors or {})])
     return Dataset(x, vol, X, y, scale, h, (m, tau), sig, z)
 
 

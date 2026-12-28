@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 
 from forecaster import data, service
-from forecaster.model import month_cycle
+from forecaster.model import factor_features, month_cycle
 from forecaster.store import Store
 
 
@@ -16,15 +16,16 @@ def make(n=1900):
 def test_daily_cycle_revises_retrains_and_scores(tmp_path, monkeypatch):
     monkeypatch.setattr(service, "walk_forward", lambda ds: {"h": ds.h})
     monkeypatch.setattr(service.chaos, "chaos_test", lambda *a: {})
+    factor = lambda t: make()
     store, bars = Store(str(tmp_path / "t.db")), make()
-    first = service.refresh(store, "iron-ore", lambda i: (bars[:1870], None))
+    first = service.refresh(store, "iron-ore", lambda i: (bars[:1870], None), factor)
     assert first["added"] == 1870 and first["revised"] == 0
     for f in first["forecasts"]:
         assert f["low"] < f["median"] < f["high"]
 
     later = bars.copy()
     later.iloc[1800, 2] *= 1.002     # the exchange corrected an old close
-    second = service.refresh(store, "iron-ore", lambda i: (later, None))
+    second = service.refresh(store, "iron-ore", lambda i: (later, None), factor)
     assert (second["added"], second["revised"]) == (30, 1)
     assert store.bars("iron-ore")["close"].iloc[1800] == later["close"].iloc[1800]
     rec = store.track_record("iron-ore", store.bars("iron-ore"))
@@ -76,3 +77,29 @@ def test_month_cycle_is_learned_without_looking_ahead():
     t2, a2 = month_cycle(x[:1500], idx[:1500], 1)
     np.testing.assert_allclose(today[:1500], t2)
     np.testing.assert_allclose(ahead[:1500], a2)
+
+
+def test_factors_use_only_earlier_days_and_ignore_the_future():
+    f = make(300)["close"]
+    dates = f.index[100:200]
+    full = factor_features(dates, {"a": f})
+    np.testing.assert_allclose(full, factor_features(dates, {"a": f[:200]}))
+    bumped = f.copy()
+    bumped.iloc[199] *= 1.5            # same day as the last date: must not be seen
+    np.testing.assert_allclose(full, factor_features(dates, {"a": bumped}))
+    bumped = f.copy()
+    bumped.iloc[198] *= 1.5            # the day before: must be seen
+    assert not np.allclose(full[-1], factor_features(dates, {"a": bumped})[-1])
+
+
+def test_factor_feed_failure_falls_back_to_saved_history(tmp_path):
+    def down(_):
+        raise OSError("feed down")
+    store = Store(str(tmp_path / "t.db"))
+    service.factor_bars(store, "FXI", lambda t: make(100))
+    service._factor_time.clear()
+    assert len(service.factor_bars(store, "FXI", down)) == 100
+
+
+def test_every_factor_is_named():
+    assert all(f in data.FACTORS for i in data.INSTRUMENTS.values() for f in i.factors)
