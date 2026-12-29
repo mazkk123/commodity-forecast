@@ -14,7 +14,7 @@ def make(n=1900):
 
 
 def test_daily_cycle_revises_retrains_and_scores(tmp_path, monkeypatch):
-    monkeypatch.setattr(service, "walk_forward", lambda ds: {"h": ds.h})
+    monkeypatch.setattr(service, "walk_forward", lambda ds, **_: {"h": ds.h})
     monkeypatch.setattr(service.chaos, "chaos_test", lambda *a: {})
     factor = lambda t: make()
     store, bars = Store(str(tmp_path / "t.db")), make()
@@ -103,3 +103,28 @@ def test_factor_feed_failure_falls_back_to_saved_history(tmp_path):
 
 def test_every_factor_is_named():
     assert all(f in data.FACTORS for i in data.INSTRUMENTS.values() for f in i.factors)
+
+
+def test_new_coin_gets_a_range_but_no_direction(tmp_path):
+    r = service.refresh(Store(str(tmp_path / "t.db")), "pump", lambda i: (make(540), None), lambda t: make())
+    assert r["young"] and r["chaos"] is None and r["factors"] == []
+    for f, test in zip(r["forecasts"], r["backtest"]):
+        assert f["low"] < f["price"] == f["median"] < f["high"] and f["raw_up"] == 0.5
+        assert not test["beats_random_walk"] and test["reliability"] == []
+
+
+def test_currency_rates_survive_a_dead_feed(tmp_path):
+    store = Store(str(tmp_path / "t.db"))
+    gbp = pd.DataFrame({"high": [0.79], "low": [0.77], "close": [0.78]}, index=["2026-12-24"])
+
+    def feed(code):
+        if code != "GBP":
+            raise OSError("down")
+        return gbp
+    r = service.rates(store, feed)
+    assert r["rates"] == {"USD": 1.0, "GBP": 0.78, "SAR": 3.75, "AED": 3.6725} and set(r["names"]) == set(r["rates"]) and r["date"] == "2026-12-24"
+    service._factor_time.clear()
+
+    def dead(code):
+        raise OSError("down")
+    assert service.rates(store, dead)["rates"]["GBP"] == 0.78

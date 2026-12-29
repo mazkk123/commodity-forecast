@@ -71,7 +71,7 @@ def head(id: str) -> dict:
     i = INSTRUMENTS.get(id)
     if not i:
         raise HTTPException(404, "Unknown commodity")
-    return {"id": id, "name": i.name, "unit": i.unit, "note": i.note, "monthly_roll": i.monthly_roll,
+    return {"id": id, "name": i.name, "unit": i.unit, "note": i.note, "kind": i.kind, "monthly_roll": i.monthly_roll,
             "refreshing": id in _running, "error": _errors.get(id)}
 
 
@@ -81,11 +81,16 @@ def commodities():
     for id in INSTRUMENTS:
         r = store.report(id)
         s = {k: r[k] for k in ("updated", "origin", "price", "change")} | {
-            "state": r["signal"]["state"],
+            "state": r["signal"]["state"], "since": r["signal"].get("since"), "young": r.get("young", False),
             "range_20d": r["forecasts"][-1]["high"] / r["forecasts"][-1]["median"] - 1,
         } if r else None
         out.append(head(id) | {"summary": s})
     return out
+
+
+@app.get("/rates")
+def currency_rates():
+    return service.rates(store)
 
 
 def reports() -> dict:

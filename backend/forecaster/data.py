@@ -24,6 +24,10 @@ class Instrument:
     monthly_roll: bool = False  # feed switches to the next contract each month
     factors: tuple = ()         # outside influences: keys of FACTORS
 
+    @property
+    def kind(self) -> str:
+        return "crypto" if self.note == _DAILY else "commodity"
+
 
 _EIA = "https://raw.githubusercontent.com/datasets/oil-prices/main/data/{}-daily.csv"
 _DAILY = "Spot price, trades every day (UTC close)"
@@ -55,6 +59,7 @@ INSTRUMENTS = {i.id: i for i in [
     Instrument("xrp", "XRP", "USD", "yahoo", "XRP-USD", _DAILY, factors=_ALTS),
     Instrument("cardano", "Cardano", "USD", "yahoo", "ADA-USD", _DAILY, factors=_ALTS),
     Instrument("dogecoin", "Dogecoin", "USD", "yahoo", "DOGE-USD", _DAILY, factors=_ALTS),
+    Instrument("pump", "Pump.fun (PUMP)", "USD", "yahoo", "PUMP36507-USD", _DAILY),
     Instrument("litecoin", "Litecoin", "USD", "yahoo", "LTC-USD", _DAILY, factors=_ALTS),
 ]}
 
@@ -107,6 +112,21 @@ def remove_rolls(bars: pd.DataFrame) -> pd.DataFrame:
     jump[new] = c[new] / c[new - 1]
     after = np.append(np.cumprod(jump[::-1])[::-1][1:], 1.0)  # rolls later than each day
     return bars.mul(after, axis=0)
+
+
+# Display currencies: units of each per US dollar are Yahoo's "<code>=X"
+CURRENCIES = {"EUR": "Euro", "GBP": "British pound", "JPY": "Japanese yen", "CNY": "Chinese yuan", "INR": "Indian rupee",
+              "CAD": "Canadian dollar", "AUD": "Australian dollar", "NZD": "New Zealand dollar", "CHF": "Swiss franc",
+              "SGD": "Singapore dollar", "HKD": "Hong Kong dollar", "AED": "UAE dirham", "SAR": "Saudi riyal",
+              "NGN": "Nigerian naira", "ZAR": "South African rand", "BRL": "Brazilian real",
+              "MXN": "Mexican peso", "PHP": "Philippine peso", "PLN": "Polish zloty", "SEK": "Swedish krona", "TRY": "Turkish lira"}
+
+# Fixed by their central banks; Yahoo quotes the riyal up to 4% off
+PEGGED = {"SAR": 3.75, "AED": 3.6725}
+
+
+def fetch_currency(code: str) -> pd.DataFrame:
+    return fetch(Instrument(code, code, "", "yahoo", f"{code}=X", ""))[0]
 
 
 def fetch_factor(ticker: str) -> pd.DataFrame:

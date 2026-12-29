@@ -4,8 +4,9 @@ import { AppState, BackHandler, FlatList, Pressable, RefreshControl, Text, View 
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { isHostedPage, load, type Call, type Calls, type Item } from './src/api';
 import { DetailScreen } from './src/DetailScreen';
-import { horizonLabel, money, pct, signed, trendLabel, useTheme } from './src/theme';
-import { Card, CheckForUpdate } from './src/ui';
+import { CurrencyButton, CurrencyProvider, RateNote, useMoney } from './src/currency';
+import { horizonLabel, pct, signed, trendColor, trendLabel, useTheme } from './src/theme';
+import { Card, CheckForUpdate, Chips } from './src/ui';
 
 const callText = (c: Call) => `${c.side === 'buy' ? '▲ Buy' : '▼ Sell'} ${c.name}`;
 const callDetail = (c: Call) => `${pct(c.chance, 0)} chance it ${c.side === 'buy' ? 'rises' : 'falls'} over ${horizonLabel(c.h)}`;
@@ -17,7 +18,7 @@ function TopCalls({ data, onOpen }: { data: Calls; onOpen: (id: string) => void 
   const found = data.calls.length > 0;
   const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
   return (
-    <Card title={`Buy or sell now (${need} chance or higher)`}>
+    <Card title={`Buy or sell now (${need}+ chance)`}>
       {!found && <Text style={{ color: t.text, fontSize: 18, fontWeight: '600' }}>None today</Text>}
       {!found && data.closest.length > 0 && (
         <Text style={[small, { marginTop: 4 }]}>Closest, but not strong enough to act on:</Text>
@@ -30,15 +31,23 @@ function TopCalls({ data, onOpen }: { data: Calls; onOpen: (id: string) => void 
         </Pressable>
       ))}
       <Text style={[small, { marginTop: 8 }]}>
-        {data.past_claims > 0 && `Chances are corrected for past overconfidence: when the raw model claimed over ${need}, it was right ${pct(data.past_right / data.past_claims, 0)} of the time (${data.past_claims} tests). `}
-        The trends in the list below come from the One-Way Formula and are not these calls. Not financial advice.
+        A market appears here only when the tested chance reaches {need}. That is rare
+        {data.past_claims > 0 ? `: when the model felt that sure in the past, it was right only ${pct(data.past_right / data.past_claims, 0)} of the time.` : '.'} Not financial advice.
       </Text>
     </Card>
   );
 }
 
-function ListScreen({ onOpen }: { onOpen: (id: string) => void }) {
+type Trend = 'all' | 'up' | 'down';
+type Kind = 'all' | Item['kind'];
+const KINDS = [['all', 'All markets'], ['commodity', 'Commodities'], ['crypto', 'Crypto']] as const;
+const inTrend = (i: Item, f: Trend) => f === 'all' || (f === 'up' ? 1 : -1) === Math.sign(i.summary?.state ?? 0);
+
+function ListScreen({ onOpen, trend, setTrend, kind, setKind }: {
+  onOpen: (id: string) => void; trend: Trend; setTrend: (f: Trend) => void; kind: Kind; setKind: (k: Kind) => void;
+}) {
   const t = useTheme();
+  const { money, unit } = useMoney();
   const [items, setItems] = useState<Item[]>([]);
   const [calls, setCalls] = useState<Calls | null>(null);
   const [notice, setNotice] = useState('');
@@ -63,34 +72,50 @@ function ListScreen({ onOpen }: { onOpen: (id: string) => void }) {
     return () => sub.remove();
   }, [reload]);
 
+  const ofKind = items.filter((i) => kind === 'all' || i.kind === kind);
+  const shown = ofKind.filter((i) => inTrend(i, trend));
+  const count = (f: Trend) => ofKind.filter((i) => inTrend(i, f)).length;
+
   return (
     <FlatList
-      initialNumToRender={50} data={items} keyExtractor={(i) => i.id} contentContainerStyle={{ padding: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}
+      initialNumToRender={50} data={shown} keyExtractor={(i) => i.id} contentContainerStyle={{ padding: 16, width: '100%', maxWidth: 720, alignSelf: 'center' }}
       refreshControl={<RefreshControl refreshing={busy} onRefresh={reload} />}
       ListHeaderComponent={
         <View style={{ marginBottom: 12 }}>
-          <Text accessibilityRole="header" style={{ color: t.text, fontSize: 28, fontWeight: '700' }}>Commodities and crypto</Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text accessibilityRole="header" style={{ color: t.text, fontSize: 28, fontWeight: '700' }}>Markets</Text>
+            <CurrencyButton />
+          </View>
           {!!notice && <Text style={{ color: t.muted, fontSize: 14, marginTop: 4 }}>{notice}</Text>}
           <View style={{ height: 12 }} />
           {calls && items.some((i) => i.summary) && <TopCalls data={calls} onOpen={onOpen} />}
+          <RateNote />
+          <Chips value={kind} onChange={setKind} options={KINDS.map(([id, label]) => ({ id, label }))} />
+          <Chips value={trend} onChange={setTrend} options={[
+            { id: 'all', label: 'Any trend' }, { id: 'up', label: `▲ Up (${count('up')})` }, { id: 'down', label: `▼ Down (${count('down')})` }]} />
         </View>
       }
+      ListEmptyComponent={items.length > 0 ? <Text style={{ color: t.muted, fontSize: 15, marginBottom: 16 }}>No markets match these filters.</Text> : undefined}
       ListFooterComponent={isHostedPage ? <CheckForUpdate /> : undefined}
       renderItem={({ item: i }) => (
         <Pressable onPress={() => onOpen(i.id)} accessibilityRole="button"
           style={{ backgroundColor: t.card, borderRadius: 12, padding: 16, marginBottom: 8, flexDirection: 'row', justifyContent: 'space-between' }}>
           <View style={{ flexShrink: 1, paddingRight: 12 }}>
             <Text style={{ color: t.text, fontSize: 17, fontWeight: '600' }}>{i.name}</Text>
-            <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>
-              {i.summary ? `${trendLabel(i.summary.state)} · close of ${i.summary.origin}`
-                : i.refreshing ? 'Fetching and training…' : i.error ?? 'Waiting for first update'}
-            </Text>
+            {i.summary ? (
+              <>
+                <Text style={{ color: trendColor(t, i.summary.state), fontSize: 15, fontWeight: '600', marginTop: 4 }}>{trendLabel(i.summary.state)}</Text>
+                {!!i.summary.since && <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>since {i.summary.since}{i.summary.young ? ' · new coin' : ''}</Text>}
+              </>
+            ) : (
+              <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>{i.refreshing ? 'Fetching and training…' : i.error ?? 'Waiting for first update'}</Text>
+            )}
           </View>
           {i.summary && (
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={{ color: t.text, fontSize: 17, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{money(i.summary.price)}</Text>
-              <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>{signed(i.summary.change)} {i.unit}</Text>
-              <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>20 days: ±{pct(i.summary.range_20d, 0)}</Text>
+              <Text style={{ color: t.muted, fontSize: 13, marginTop: 4 }}>{unit(i.unit)}</Text>
+              <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>{signed(i.summary.change)} last day</Text>
             </View>
           )}
         </Pressable>
@@ -102,6 +127,9 @@ function ListScreen({ onOpen }: { onOpen: (id: string) => void }) {
 export default function App() {
   const t = useTheme();
   const [open, setOpen] = useState<string | null>(null);
+  // Kept here so the filters survive opening a market and coming back
+  const [trend, setTrend] = useState<Trend>('all');
+  const [kind, setKind] = useState<Kind>('all');
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!open) return false;
@@ -115,7 +143,10 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
         <StatusBar style="auto" />
-        {open ? <DetailScreen id={open} onBack={() => setOpen(null)} /> : <ListScreen onOpen={setOpen} />}
+        <CurrencyProvider>
+          {open ? <DetailScreen id={open} onBack={() => setOpen(null)} />
+            : <ListScreen onOpen={setOpen} trend={trend} setTrend={setTrend} kind={kind} setKind={setKind} />}
+        </CurrencyProvider>
       </SafeAreaView>
     </SafeAreaProvider>
   );

@@ -10,7 +10,7 @@ import pandas as pd
 
 from . import chaos, data, stops
 from .backtest import walk_forward
-from .model import HORIZONS, MIN_ROWS, Hybrid, build, month_cycle
+from .model import HORIZONS, MIN_ROWS, YOUNG_ROWS, Hybrid, RangeOnly, build, build_young, month_cycle
 from .ranges import RangeModel
 from .store import Store, now
 
@@ -34,6 +34,28 @@ def factor_bars(store: Store, ticker: str, fetch=data.fetch_factor) -> pd.DataFr
     if bars.empty:
         raise ValueError(f"no history for {data.FACTORS[ticker]}")
     return bars
+
+
+def rates(store: Store, fetch=data.fetch_currency) -> dict:
+    """Units of each display currency per US dollar; the saved rate if the feed is down."""
+    out, dates = {"USD": 1.0}, []
+    for code in data.CURRENCIES:
+        if code in data.PEGGED:
+            out[code] = data.PEGGED[code]
+            continue
+        seen = (store.path, f"fx:{code}")
+        if time.time() - _factor_time.get(seen, 0) > FACTOR_REUSE:
+            _factor_time[seen] = time.time()     # also after a failure: do not hammer the feed
+            try:
+                store.upsert_bars(f"fx:{code}", fetch(code).tail(5))
+            except Exception:
+                logging.getLogger("forecaster").exception("currency feed failed: %s", code)
+        bars = store.bars(f"fx:{code}")
+        if len(bars):
+            out[code] = float(bars["close"].iloc[-1])
+            dates.append(bars.index[-1])
+    return {"date": min(dates) if dates else None, "rates": out,
+            "names": {"USD": "US dollar"} | {c: n for c, n in data.CURRENCIES.items() if c in out}}
 
 
 def range_model(store: Store) -> RangeModel | None:
@@ -63,8 +85,10 @@ def refresh(store: Store, id: str, fetch=data.fetch, fetch_factor=data.fetch_fac
     bars, live = fetch(inst)
     added, revised = store.upsert_bars(id, bars)
     bars = store.bars(id)
-    if len(bars) < MIN_ROWS:
-        raise ValueError(f"{inst.name}: {len(bars)} days of history, need {MIN_ROWS}")
+    if len(bars) < YOUNG_ROWS:
+        raise ValueError(f"{inst.name}: {len(bars)} days of history, need {YOUNG_ROWS}")
+    young = len(bars) < MIN_ROWS      # too new to learn a direction: trend and range only
+    learner = RangeOnly if young else Hybrid
 
     model_bars = data.remove_rolls(bars) if inst.monthly_roll else bars
     factors = {t: factor_bars(store, t, fetch_factor)["close"] for t in inst.factors}
@@ -73,29 +97,31 @@ def refresh(store: Store, id: str, fetch=data.fetch, fetch_factor=data.fetch_fac
     origin, price = bars.index[-1], float(bars["close"].iloc[-1])
     forecasts, tests = [], []
     for h in HORIZONS:
-        ds = build(model_bars, h, inst.monthly_roll, factors, ranges)
-        model = Hybrid().fit(ds, len(bars) - 1)
+        ds = build_young(model_bars, h, ranges) if young else build(model_bars, h, inst.monthly_roll, factors, ranges)
+        model = learner().fit(ds, len(bars) - 1)
         mean, half = (float(v[0]) for v in model.predict(ds, len(bars) - 1))
         f = {"h": h, "price": price, "median": price * np.exp(mean), "low": price * np.exp(mean - half),
              "high": price * np.exp(mean + half), "trust": model.trust,
              "raw_up": float(model.chance_up(ds, len(bars) - 1)[0])}
         store.add_forecast(id, origin, h, f)
         forecasts.append(f)
-        tests.append(with_prices(walk_forward(ds), bars, h))
+        tests.append(with_prices(walk_forward(ds, learner=learner, min_rows=YOUNG_ROWS if young else MIN_ROWS), bars, h))
     s = ds.signals
     events = s[s["event"] != ""]
     last = s.iloc[-1]
+    flips = events.index[events["event"] == "reversal"]
     body = {
         "origin": origin, "price": price, "change": price / float(bars["close"].iloc[-2]) - 1, "live": live,
-        "days": len(bars), "added": added, "revised": revised, "forecasts": forecasts,
+        "days": len(bars), "young": young, "added": added, "revised": revised, "forecasts": forecasts,
         "signal": {"state": int(last["state"]), "prelim": int(last["prelim"]),
+                   "since": flips[-1] if len(flips) else None,
                    "level": float(last["level"]) if last["state"] else None,
                    "events": [{"date": d, "event": e["event"], "state": int(e["state"]), "setup": e["setup"]}
                               for d, e in events.tail(6).iloc[::-1].iterrows()]},
         "plan": stops.guide(model_bars, s, ds.vol),
         "factors": [{"name": data.FACTORS[t], "date": c.index[-1], "change_1d": float(c.iloc[-1] / c.iloc[-2] - 1),
                      "change_20d": float(c.iloc[-1] / c.iloc[-21] - 1)} for t, c in factors.items()],
-        "backtest": tests, "chaos": chaos.chaos_test(ds.z[-2000:], *ds.embedding)}
+        "backtest": tests, "chaos": None if young else chaos.chaos_test(ds.z[-2000:], *ds.embedding)}
     store.save_report(id, body)
     return body
 

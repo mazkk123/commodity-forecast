@@ -10,12 +10,12 @@ const served = Platform.OS === 'web' && !__DEV__;
 export const API = process.env.EXPO_PUBLIC_API_URL ?? (served ? '' : `http://${devHost}:8000`);
 
 export type Head = {
-  id: string; name: string; unit: string; note: string; monthly_roll: boolean;
+  id: string; name: string; unit: string; note: string; kind: 'commodity' | 'crypto'; monthly_roll: boolean;
   refreshing: boolean; error: string | null;
 };
 export type Item = Head & {
   summary: { updated: string; origin: string; price: number; change: number; state: number;
-    range_20d: number;
+    range_20d: number; since: string | null; young: boolean;
   } | null;
 };
 export type Forecast = { h: number; price: number; median: number; low: number; high: number; trust: number; chance_up: number };
@@ -27,14 +27,15 @@ export type Backtest = {
   band_coverage: number; beats_random_walk: boolean;
   recent: { made: string; due: string; start: number; forecast: number; low: number; high: number; actual: number; in_range: boolean }[];
 };
+export type Rates = { date: string | null; rates: Record<string, number>; names: Record<string, string> };
 export type Point = { date: string; close: number };
 export type Report = {
   updated: string; origin: string; price: number; change: number; days: number;
-  added: number; revised: number;
+  added: number; revised: number; young?: boolean;
   live: { price: number; time: number } | null;
   history: Point[]; forecasts: Forecast[]; backtest: Backtest[];
   signal: {
-    state: number; level: number | null; prelim?: number;
+    state: number; level: number | null; prelim?: number; since?: string | null;
     events: { date: string; event: string; state: number; setup: string }[];
   };
   plan?: {
@@ -43,7 +44,7 @@ export type Report = {
     past: { n: number; won: number; average: number; worst: number; average_no_stop: number; worst_no_stop: number } | null;
   } | null;
   factors: { name: string; date: string; change_1d: number; change_20d: number }[];
-  chaos: { lyapunov: number; p_value: number; nonlinear_structure: boolean; horizon_days: number | null };
+  chaos: { lyapunov: number; p_value: number; nonlinear_structure: boolean; horizon_days: number | null } | null;
   track_record: { h: number; n: number; in_band: number; mae: number; random_walk_mae: number }[];
 };
 export type Detail = Head & { report: Report | null };

@@ -1,11 +1,13 @@
 import { Text, View } from 'react-native';
 import { type Report } from './api';
-import { money, pct, signed, useTheme } from './theme';
+import { pct, signed, useTheme } from './theme';
+import { useMoney } from './currency';
 import { Card, Row } from './ui';
 
 /** Dunnigan's operating plan for the latest signal. */
 export function StopGuide({ plan: p, monthlyRoll }: { plan: NonNullable<Report['plan']>; monthlyRoll: boolean }) {
   const t = useTheme();
+  const { money } = useMoney();
   const body = { color: t.text, fontSize: 14, lineHeight: 20 } as const;
   const small = { color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 8 } as const;
   const act = p.side > 0 ? 'Buy' : 'Sell';

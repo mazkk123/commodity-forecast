@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Text as Label } from 'react-native-svg';
 import type { Forecast, Point } from './api';
-import { horizonLabel, money, useTheme } from './theme';
+import { horizonLabel, useTheme } from './theme';
+import { useMoney } from './currency';
 
 const H = 220, TOP = 12, BOTTOM = 24, RIGHT = 48;
 
 /** Price history plus the 80% forecast band. Touch or drag to read values. */
 export function Chart({ history, forecasts }: { history: Point[]; forecasts: Forecast[] }) {
   const t = useTheme();
+  const { money } = useMoney();
   const [width, setWidth] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const n = history.length, last = history[n - 1];

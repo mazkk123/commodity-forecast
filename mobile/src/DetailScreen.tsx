@@ -3,9 +3,10 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } 
 import { isHostedPage, load, requestRefresh, type Detail } from './api';
 import { Chart } from './Chart';
 import { Scorecard } from './Scorecard';
-import { horizonLabel, money, pct, signed, stateLabel, trendLabel, useTheme } from './theme';
+import { CurrencyButton, RateNote, useMoney } from './currency';
+import { horizonLabel, pct, signed, stateLabel, trendColor, trendLabel, useTheme } from './theme';
 import { StopGuide } from './StopGuide';
-import { Card, CheckForUpdate, Row } from './ui';
+import { Card, CheckForUpdate, Foldout, Row } from './ui';
 
 // The book's pattern codes, in plain words
 const PATTERNS: Record<string, string> = {
@@ -15,6 +16,7 @@ const PATTERNS: Record<string, string> = {
 
 export function DetailScreen({ id, onBack }: { id: string; onBack: () => void }) {
   const t = useTheme();
+  const { money, unit } = useMoney();
   const [d, setD] = useState<Detail | null>(null);
   const [notice, setNotice] = useState('');
   const [pulling, setPulling] = useState(false);
@@ -52,13 +54,18 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
   const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
   const r = d?.report;
   const anyEdge = r?.backtest.some((b) => b.beats_random_walk);
+  const far = r?.forecasts[r.forecasts.length - 1]!;
+  const farTest = r?.backtest[r.backtest.length - 1]!;
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' }}
       refreshControl={<RefreshControl refreshing={pulling} onRefresh={pull} />}>
-      <Pressable onPress={onBack} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
-        <Text style={{ color: t.series, fontSize: 16 }}>‹ All markets</Text>
-      </Pressable>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+        <Pressable onPress={onBack} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text style={{ color: t.series, fontSize: 16 }}>‹ All markets</Text>
+        </Pressable>
+        <CurrencyButton />
+      </View>
       {!!notice && <Text style={[small, { marginBottom: 12 }]}>{notice}</Text>}
       {!d && !notice && <ActivityIndicator />}
       {d && !r && <Text style={body}>{d.refreshing ? 'Fetching prices and training…' : 'No forecast yet.'}</Text>}
@@ -66,11 +73,35 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
         <>
           <Text accessibilityRole="header" style={{ color: t.text, fontSize: 22, fontWeight: '700' }}>{d.name}</Text>
           <Text style={{ color: t.text, fontSize: 34, fontWeight: '600', marginTop: 4 }}>
-            {money(r.price)} <Text style={{ fontSize: 15, color: t.muted, fontWeight: '400' }}>{d.unit}  {signed(r.change)}</Text>
+            {money(r.price)} <Text style={{ fontSize: 15, color: t.muted, fontWeight: '400' }}>{unit(d.unit)}  {signed(r.change)}</Text>
           </Text>
           <Text style={[small, { marginBottom: 12 }]}>
             {d.note}. Close of {r.origin}{r.live ? `; live ${money(r.live.price)}` : ''}
           </Text>
+
+          <RateNote />
+
+          <Card title="At a glance">
+            <Text style={{ color: trendColor(t, r.signal.state), fontSize: 22, fontWeight: '700' }}>{trendLabel(r.signal.state)}</Text>
+            {!!r.signal.since && <Text style={small}>Since {r.signal.since}</Text>}
+            {!!r.signal.prelim && (
+              <Text style={[body, { marginTop: 4 }]}>Early warning: it may be turning {r.signal.prelim > 0 ? 'up' : 'down'}, not confirmed yet.</Text>
+            )}
+            <View style={{ marginTop: 8 }}>
+              <Row head cells={['Likely price in', horizonLabel(far.h)]} />
+              <Row cells={['Between', `${money(far.low)} and ${money(far.high)}`]} />
+              {!!r.plan && <Row cells={[`Stop-loss for a ${r.plan.side > 0 ? 'buy' : 'sell'}`, r.plan.stop !== null ? money(r.plan.stop) : 'No open trade']} />}
+              <Row cells={['Can we say up or down?', r.young ? 'No, too new' : anyEdge ? 'Slightly' : 'Not reliably']} />
+            </View>
+            <Text style={[small, { marginTop: 8 }]}>
+              In past tests the price ended inside this range {pct(farTest.band_coverage, 0)} of the time. The trend says where the price has been going, not where it will go.
+            </Text>
+            {r.young && (
+              <Text style={[body, { marginTop: 8 }]}>
+                Only {r.days} days of prices exist, so this market is less tested than the others, and new coins can lose most of their value quickly.
+              </Text>
+            )}
+          </Card>
 
           <Card title="Price and 80% forecast range">
             <Chart history={r.history} forecasts={r.forecasts} />
@@ -87,24 +118,11 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
             </View>
           </Card>
 
-          <Card title="Can you rely on the direction?">
-            <Text style={body}>
-              {anyEdge
-                ? 'At one or more horizons the model beat “tomorrow equals today” by more than luck would explain in past testing.'
-                : 'Not yet. In past testing the model did not reliably beat “tomorrow equals today”. Rely on the range, not the direction.'}
-            </Text>
-            <View style={{ marginTop: 8 }}>
-              <Row head cells={['Horizon', 'Error vs no-change', 'In range', 'Proven']} />
-              {r.backtest.map((b) => (
-                <Row key={b.h} cells={[horizonLabel(b.h), signed(b.hybrid.rmse_vs_random_walk - 1),
-                  pct(b.band_coverage, 0), b.beats_random_walk ? '✓ Yes' : '✕ No']} />
-              ))}
-            </View>
-            <Text style={[small, { marginTop: 8 }]}>Below zero is better than no-change. “In range” should be near 80%.</Text>
-          </Card>
+          {!!r.plan && <StopGuide plan={r.plan} monthlyRoll={d.monthly_roll} />}
 
           <Scorecard tests={r.backtest} />
 
+          <Foldout title="Signals, tests and details">
           <Card title="One-Way Formula signal">
             <Text style={{ color: t.text, fontSize: 20, fontWeight: '600' }}>Main trend: {trendLabel(r.signal.state)}</Text>
             {r.signal.level !== null && (
@@ -121,9 +139,23 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
             </View>
           </Card>
 
-          {!!r.plan && <StopGuide plan={r.plan} monthlyRoll={d.monthly_roll} />}
+          <Card title="Can you rely on the direction?">
+            <Text style={body}>
+              {r.young ? 'This market is too new to test a direction on, so only its range is forecast.' : anyEdge
+                ? 'At one or more horizons the model beat “tomorrow equals today” by more than luck would explain in past testing.'
+                : 'Not yet. In past testing the model did not reliably beat “tomorrow equals today”. Rely on the range, not the direction.'}
+            </Text>
+            <View style={{ marginTop: 8 }}>
+              <Row head cells={['Horizon', 'Error vs no-change', 'In range', 'Proven']} />
+              {r.backtest.map((b) => (
+                <Row key={b.h} cells={[horizonLabel(b.h), signed(b.hybrid.rmse_vs_random_walk - 1),
+                  pct(b.band_coverage, 0), b.beats_random_walk ? '✓ Yes' : '✕ No']} />
+              ))}
+            </View>
+            <Text style={[small, { marginTop: 8 }]}>Below zero is better than no-change. “In range” should be near 80%.</Text>
+          </Card>
 
-          <Card title="Outside influences">
+          {r.factors.length > 0 && <Card title="Outside influences">
             <Text style={small}>The model also learns from these, using only values from before the day it forecasts from.</Text>
             <View style={{ marginTop: 8 }}>
               <View style={{ flexDirection: 'row', paddingVertical: 7 }}>
@@ -139,16 +171,17 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
                 </View>
               ))}
             </View>
-          </Card>
+          </Card>}
 
-          <Card title="Chaos check">
+          {r.chaos && <Card title="Chaos check">
             <Text style={body}>
               {r.chaos.nonlinear_structure && r.chaos.horizon_days
                 ? `Found repeatable non-random structure. It fades after about ${r.chaos.horizon_days.toFixed(1)} days.`
                 : 'No chaotic structure that can be told apart from random noise.'}
             </Text>
             <Text style={small}>Surrogate test p = {r.chaos.p_value.toFixed(2)}; Lyapunov exponent {r.chaos.lyapunov.toFixed(2)} per day</Text>
-          </Card>
+          </Card>}
+          </Foldout>
 
           {r.track_record.length > 0 && (
             <Card title="Live track record">

@@ -85,6 +85,16 @@ something, none of it free in daily form: futures curves with history, Chinese p
 stocks and steel output, traders' positions (CFTC, weekly and free, but its site is
 blocked from the build machine), shipping rates and exchange inventories.
 
+## New coins and currencies (29 Dec 2026)
+Pump.fun (PUMP) has traded since July 2025: 535 days, against the 1,700 the full model
+needs. Markets with 400 to 1,700 days get a trend, a range and a stop-loss guide but no
+direction forecast, and move to the full model by themselves once they have the history.
+Checked on the first 900 days of 14 other coins: 80% ranges held 77% / 77% / 79% at
+1 / 5 / 20 days. For PUMP itself 74% / 71% / 79%, over only 115 days.
+
+Prices can be shown in 22 currencies. The model works in dollars; the app converts at
+the latest rate, past prices included. Riyal and dirham use their official fixed rates.
+
 ## Stop-loss guide (28 Dec 2026)
 `stops.py` follows the book's plan: lose at most one "profit factor" (PF), tighten
 the stop at 0.5, 0.8, 1 and 1.2 PF of profit, then keep 40% of the best profit from

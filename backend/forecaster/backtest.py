@@ -11,7 +11,7 @@ from .model import FEATURES, HORIZONS, MIN_ROWS, Dataset, Hybrid
 
 
 # Every market and horizon is a separate chance to look good by luck, so the usual
-# 5% is shared between them (Bonferroni): with 14 markets x 3 horizons, about 0.1%.
+# 5% is shared between them (Bonferroni): with 15 markets x 3 horizons, about 0.1%.
 PROVEN_P = 0.05 / (len(INSTRUMENTS) * len(HORIZONS))
 
 
@@ -36,15 +36,16 @@ def score(pred: np.ndarray, actual: np.ndarray, h: int) -> dict:
             "directional_calls": int(moved.sum()), "dm_t": t, "dm_p": p}
 
 
-def walk_forward(ds: Dataset, refit_every: int = 21, max_test: int = 1250) -> dict:
+def walk_forward(ds: Dataset, refit_every: int = 21, max_test: int = 1250,
+                 learner=Hybrid, min_rows: int = MIN_ROWS) -> dict:
     """Refit as time advances; every forecast is out of sample."""
     n, h = len(ds.x), ds.h
-    start = max(MIN_ROWS, n - h - max_test)
+    start = max(min_rows, n - h - max_test)
     if start >= n - h - 50:
         raise ValueError("not enough history to backtest")
     pred, half, trust, up = [], [], [], []
     for T in range(start, n - h, refit_every):
-        model = Hybrid().fit(ds, T)
+        model = learner().fit(ds, T)
         days = np.arange(T, min(T + refit_every, n - h))
         p, w = model.predict(ds, days)
         up.append(model.chance_up(ds, days))

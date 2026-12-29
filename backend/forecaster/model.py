@@ -137,6 +137,42 @@ def build(bars: pd.DataFrame, h: int, monthly: bool = False, factors: dict | Non
     return ds
 
 
+YOUNG_ROWS = 400         # least history for a range; below MIN_ROWS there is no direction forecast
+
+
+def build_young(bars: pd.DataFrame, h: int, ranges=None) -> Dataset:
+    """Dataset for a market too new to learn a direction from: trend and volatility only."""
+    x = np.log(bars["close"].to_numpy(float))
+    r = np.diff(x, prepend=x[0])
+    vol = ewma_vol(x)
+    scale = vol * np.sqrt(h)
+    y = np.full(len(x), np.nan)
+    y[:-h] = (x[h:] - x[:-h]) / scale[:-h]
+    band = scale * ranges.factor(bars, r, h) if ranges is not None else scale
+    return Dataset(x, vol, np.zeros((len(x), len(FEATURES))), y, scale, h, (0, 0),
+                   dunnigan.daily_signals(bars), r / vol, r, band)
+
+
+class RangeOnly:
+    """Says "no change" and learns only how wide the range should be."""
+    trust = 0.0
+
+    def fit(self, ds: Dataset, T: int) -> "RangeOnly":
+        rows = np.arange(60, T - ds.h + 1)[-750:]
+        # overlapping h-day outcomes hold few independent ones: allow for that (conformal correction)
+        n = len(rows) / ds.h
+        level = min((n + 1) * COVERAGE / n, 1.0)
+        self.q = float(np.quantile(np.abs(ds.y[rows]) * ds.scale[rows] / ds.band[rows], level))
+        return self
+
+    def predict(self, ds: Dataset, t):
+        t = np.atleast_1d(t)
+        return np.zeros(len(t)), self.q * ds.band[t]
+
+    def chance_up(self, ds: Dataset, t) -> np.ndarray:
+        return np.full(len(np.atleast_1d(t)), 0.5)
+
+
 class Hybrid:
     """fit(ds, T) uses only outcomes already known at time T."""
 

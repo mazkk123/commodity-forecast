@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 
-const light = { bg: '#f5f5f5', card: '#ffffff', text: '#191919', muted: '#666666', line: '#e3e3e3', series: '#257de0' };
-const dark = { bg: '#0f0f0f', card: '#191919', text: '#efefef', muted: '#9c9c9c', line: '#333333', series: '#338ced' };
+const light = { bg: '#f5f5f5', card: '#ffffff', text: '#191919', muted: '#666666', line: '#e3e3e3', series: '#257de0', up: '#157f3c', down: '#b3261e' };
+const dark = { bg: '#0f0f0f', card: '#191919', text: '#efefef', muted: '#9c9c9c', line: '#333333', series: '#338ced', up: '#5bd08a', down: '#ff8f87' };
 export type Theme = typeof light;
 
 // A web host may force a theme with data-theme on the page; otherwise follow the device.
@@ -19,14 +19,17 @@ export const useTheme = (): Theme => {
   return (useSyncExternalStore(watch, forced, forced) ?? device) === 'dark' ? dark : light;
 };
 
+// Use useMoney() from currency.tsx in screens, so the chosen currency applies.
 // Cents are noise on five-digit prices, and would not fit the tables on a phone.
-export const money = (v: number) => {
+export const plain = (v: number) => {
   const size = Math.abs(v);
-  const digits = size >= 10000 ? 0 : size >= 1 || size === 0 ? 2 : 4;
+  if (size > 0 && size < 1) return v.toLocaleString('en-US', { minimumSignificantDigits: 4, maximumSignificantDigits: 4 });
+  const digits = size >= 10000 ? 0 : 2;
   return v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 };
 export const pct = (v: number, digits = 1) => `${(v * 100).toFixed(digits)}%`;
 export const signed = (v: number) => `${v >= 0 ? '+' : '−'}${pct(Math.abs(v), 2)}`;
+export const trendColor = (t: Theme, s: number) => (s > 0 ? t.up : s < 0 ? t.down : t.muted);
 export const trendLabel = (s: number) => (s > 0 ? '▲ Uptrend' : s < 0 ? '▼ Downtrend' : '– No trend yet');
 export const stateLabel = (s: number) => (s > 0 ? '▲ Buy' : s < 0 ? '▼ Sell' : '– Neutral');
 export const horizonLabel = (h: number) => (h === 1 ? '1 day' : `${h} days`);

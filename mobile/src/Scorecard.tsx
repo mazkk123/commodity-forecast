@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { Backtest } from './api';
-import { horizonLabel, money, useTheme } from './theme';
+import { horizonLabel, useTheme } from './theme';
+import { useMoney } from './currency';
 import { Card, Row } from './ui';
 
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
@@ -9,6 +10,7 @@ const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
 /** Recent past forecasts next to what the price actually did. */
 export function Scorecard({ tests }: { tests: Backtest[] }) {
   const t = useTheme();
+  const { money } = useMoney();
   const [h, setH] = useState(tests[0].h);
   const rows = tests.find((b) => b.h === h)?.recent ?? [];
   const hits = rows.filter((r) => r.in_range).length;
