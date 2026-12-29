@@ -36,7 +36,7 @@ export function Sheet({ title, open, onClose, children }: { title: string; open:
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
         <Pressable onPress={onClose} accessibilityLabel="Close" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.5)' }} />
-        <View style={{ backgroundColor: t.card, borderRadius: 14, maxHeight: '80%', width: '100%', maxWidth: 420, alignSelf: 'center', padding: 16 }}>
+        <View style={{ backgroundColor: t.card, borderRadius: 14, maxHeight: '88%', width: '100%', maxWidth: 420, alignSelf: 'center', padding: 16 }}>
           <Text accessibilityRole="header" style={{ color: t.text, fontSize: 18, fontWeight: '700', marginBottom: 8 }}>{title}</Text>
           <ScrollView>{children}</ScrollView>
           <Pressable onPress={onClose} accessibilityRole="button" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
@@ -105,13 +105,13 @@ export function Row({ cells, head }: { cells: string[]; head?: boolean }) {
   );
 }
 
-/** The hosted page cannot train. It can only load the newest published forecasts. */
-export function CheckForUpdate() {
+/** A named group of choices inside a panel. */
+export function Group({ title, children }: { title: string; children: ReactNode }) {
   const t = useTheme();
   return (
-    <Pressable onPress={() => window.location.reload()} accessibilityRole="button"
-      style={{ borderColor: t.series, borderWidth: 1, borderRadius: 10, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: t.series, fontSize: 16, fontWeight: '600' }}>Load latest published forecasts</Text>
-    </Pressable>
+    <View style={{ marginBottom: 8 }}>
+      <Text style={{ color: t.muted, fontSize: 13, marginBottom: 6 }}>{title}</Text>
+      {children}
+    </View>
   );
 }

@@ -95,18 +95,23 @@ Checked on the first 900 days of 14 other coins: 80% ranges held 77% / 77% / 79%
 Prices can be shown in 22 currencies. The model works in dollars; the app converts at
 the latest rate, past prices included. Riyal and dirham use their official fixed rates.
 
-## Mandelbrot section (29 Dec 2026): shown, not used
-At the user's request each market page shows z -> z*z + c matched to the last 120 days and run
-on for 20, with its own five-year record.
-Its run-on is labelled uptrend, downtrend or sideways (under 1%), always beside how often it was right. It never touches the forecast or the Buy/Sell/Wait
-verdict. For the six commodities it was right about direction 48% to 53% of the time, missed by
-more than "no change" in all six, and beat buy and hold in 2 of 24 runs.
+## Both formulas, 30 days and 2 months ahead (29 Dec 2026): shown, not used
+`outlook.py` draws the One-Way Formula and z -> z*z + c against the real price, with what each
+said one span ago and what it says now. 30 days is 21 market days for commodities and 2 months
+is 42. Both are scored on the same past days over five years. The One-Way Formula was right 42%
+to 59% of the time and Mandelbrot 41% to 59%, over 15 markets and both spans. The One-Way
+Formula missed by about as much as "no change"; Mandelbrot missed by more everywhere. The grey
+80% range held 79% to 89% (73% to 75% for Pump.fun, which is new). Neither touches the
+Buy/Sell/Wait verdict.
 
-A switch picks the One-Way Formula or Mandelbrot for trends, filters and market pages. The
-Mandelbrot stop guide has a fixed stop (4 typical daily moves) and a predicted one that follows
-the formula's path, less the gap that held on 9 in 10 matched days. Over 191 to 345 past
-forecasts per market (78 for Pump.fun) stops left the average result near zero but cut the worst: copper -23%
-with no stop, -10% fixed, -8% predicted.
+The Mandelbrot stop guide has a fixed stop (4 typical daily moves) and a predicted one that
+follows the formula's path, less the gap that held on 9 in 10 matched days.
+
+## Live prices
+`live.yml` runs `live.py` every 10 minutes (GitHub may start it late) and keeps the result as the
+only file on the `live` branch. The page reads it every 5 minutes, and also swaps in newly
+published forecasts. Prices move; the forecasts are still made once a day. Iron ore and oil have
+no live price: Yahoo's iron ore quote is frozen, and the oil forecasts use the EIA spot price.
 
 ## Large traders' positions and a fitted chaos curve (29 Dec 2026): tested, not adopted
 **CFTC weekly report** (publicreporting.cftc.gov): speculators', funds' and small traders' net

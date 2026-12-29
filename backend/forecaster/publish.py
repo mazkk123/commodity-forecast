@@ -13,9 +13,10 @@ from pathlib import Path
 
 from . import api, service
 from .data import INSTRUMENTS
+from .store import now
 
 ABOUT = ("Price forecast dashboard for iron ore, copper, gold, silver, oil, Bitcoin, Ethereum and other cryptocurrencies. Pick one to see "
-         "its price chart, 80% forecast range for 1, 5 and 20 trading days, One-Way Formula signal and "
+         "its price chart, forecasts for 30 days and 2 months, One-Way Formula signal and "
          "how the model did in past testing. Clean mobile layout with light and dark themes.")
 
 
@@ -34,6 +35,7 @@ def main(out: str, refresh: bool = True) -> None:
     html = (dist / "index.html").read_text()
     script = re.search(r'<script src="/(_expo/[^"]+)" defer></script>', html)
     # "<" is escaped so neither data nor code can close the script tag early
+    data["/meta"] = {"build": script[1], "made": now()}
     blob = json.dumps(data).replace("<", "\\u003c")
     code = (dist / script[1]).read_text().replace("</script", "<\\/script")
     html = html.replace(script[0], f"<script>window.__FORECASTS__={blob}</script>\n<script>{code}</script>")
@@ -42,6 +44,7 @@ def main(out: str, refresh: bool = True) -> None:
     target = Path(out)
     target.mkdir(parents=True, exist_ok=True)
     (target / "index.html").write_text(html)
+    (target / "forecasts.json").write_text(json.dumps(data))    # open pages pick this up without reloading
     for name in ("apple-touch-icon.png", "icon-512.png", "favicon.ico"):
         (target / name).write_bytes((dist / name).read_bytes())
     manifest = json.loads((dist / "manifest.json").read_text())

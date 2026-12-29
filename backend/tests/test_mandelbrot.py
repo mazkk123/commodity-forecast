@@ -1,7 +1,9 @@
 import numpy as np
 import pandas as pd
 
-from forecaster import mandelbrot as m
+from forecaster import mandelbrot as m, outlook
+
+AHEAD = 20
 
 
 def bars(x):
@@ -12,8 +14,8 @@ def bars(x):
 
 def test_recovers_its_own_formula_and_c_is_in_the_set():
     u = np.array([[0.95, 0.4, 0.6, 0.3]])
-    true = 4 + 0.05 * m._basis(u, m.FIT + m.AHEAD)[0, :, 0]
-    curve, c = m.match(true[:m.FIT])
+    true = 4 + 0.05 * m._basis(u, m.FIT + AHEAD)[0, :, 0]
+    curve, c = m.match(true[:m.FIT], AHEAD)
     assert np.abs(curve - true).max() < 0.002
     z = 0
     for _ in range(2000):
@@ -23,23 +25,37 @@ def test_recovers_its_own_formula_and_c_is_in_the_set():
 
 def test_follow_pays_fees_and_only_moves_when_held():
     price = np.array([100.0] * 21 + [110.0] * 20)
-    assert m.follow(price, {0: False, 20: False, 40: False}, 0, 0) == 1000
-    assert abs(m.follow(price, {0: False, 20: True, 40: True}, 0, 0) - 1100 * 0.998**2) < 1e-9
+    assert m.follow(price, {0: False, 20: False, 40: False}, 0, 0, 20) == 1000
+    assert abs(m.follow(price, {0: False, 20: True, 40: True}, 0, 0, 20) - 1100 * 0.998**2) < 1e-9
 
 
-def test_report_uses_only_the_past():
-    x = 4 + np.cumsum(np.random.default_rng(3).normal(0, 0.01, 420))
-    a = m.report(bars(x))
-    assert len(a["days"]) == m.FIT and len(a["curve"]) == m.FIT + m.AHEAD and len(a["past"]["runs"]) == 4
-    assert a["state"] == (0 if abs(a["move"]) < m.FLAT else np.sign(a["move"]))
-    later = np.r_[x, x[-1] + np.cumsum(np.full(30, 0.05))]
-    assert np.allclose(m.match(later[300:420])[0], np.log(a["curve"]))
-    assert m.report(bars(x[:250])) is None
+def test_outlook_uses_only_the_past():
+    x = 4 + np.cumsum(np.random.default_rng(3).normal(0, 0.01, 480))
+    b, state = bars(x), np.tile(np.r_[np.ones(30), -np.ones(30)], 8)
+    a = outlook.report(b, state, False)
+    assert len(a["days"]) == len(a["fit"]) == m.FIT and set(a["spans"]) == {"month", "two"}
+    later = np.r_[x, x[-1] + np.cumsum(np.full(42, 0.05))]
+    for s in a["spans"].values():
+        f = s["mandelbrot"]
+        assert len(f["path"]) == len(f["before"]) == s["h"] and s["low"] < np.exp(x[-1]) < s["high"]
+        assert abs(f["path"][-1] / np.exp(x[-1]) - 1 - f["move"]) < 1e-9 and f["state"] == m.state_of(f["move"])
+        # The future changes neither today's forecast nor what "one span ago" would now show for today
+        h = s["h"]
+        again = outlook.report(bars(later[: 480 + h]), np.r_[state, np.ones(h)], False)["spans"]
+        same = next(v for v in again.values() if v["h"] == h)
+        assert np.allclose(same["mandelbrot"]["before"], f["path"])
+        assert abs(same["oneway"]["before"] / (np.exp(x[-1]) * (1 + s["oneway"]["move"])) - 1) < 1e-9
+    assert outlook.report(bars(x[:300]), state[:300], False) is None
+
+
+def test_outlook_record_counts_only_days_with_a_direction():
+    r = outlook.record(np.log([1.1, 1.0, 0.9]), np.array([1, 0, -1]), np.log([1.2, 1.5, 1.1]))
+    assert r["right"] == 0.5 and abs(r["miss"] - (0.1 + 0.5 + 0.2) / 3) < 1e-9
 
 
 def test_stops_sit_on_the_losing_side_and_only_tighten():
     x = 4 + np.cumsum(np.random.default_rng(5).normal(0, 0.01, m.FIT))
-    curve = np.r_[x, x[-1] + np.linspace(0.002, 0.05, m.AHEAD)]
+    curve = np.r_[x, x[-1] + np.linspace(0.002, 0.05, AHEAD)]
     for side in (1, -1):
         c = curve if side > 0 else 2 * x[-1] - curve
         fixed, moving = m.stop_paths(x if side > 0 else 2 * x[-1] - x, c, side, 0.01)
@@ -48,10 +64,10 @@ def test_stops_sit_on_the_losing_side_and_only_tighten():
 
 
 def test_stop_limits_the_loss_and_a_gap_fills_at_the_close():
-    day = np.full(m.AHEAD, 100.0)
-    stop, low = np.full(m.AHEAD, 95.0), day.copy()
+    day = np.full(AHEAD, 100.0)
+    stop, low = np.full(AHEAD, 95.0), day.copy()
     low[3] = 90
     assert abs(m.trade(day, low, day, 100, 1, stop) + 0.05) < 1e-12
-    gone = np.r_[day[:3], np.full(m.AHEAD - 3, 80.0)]
+    gone = np.r_[day[:3], np.full(AHEAD - 3, 80.0)]
     assert abs(m.trade(gone, gone, gone, 100, 1, stop) + 0.20) < 1e-12
     assert m.trade(day, low, day, 100, 1, None) == 0

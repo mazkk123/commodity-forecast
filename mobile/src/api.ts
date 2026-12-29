@@ -13,9 +13,12 @@ export type Head = {
   id: string; name: string; unit: string; note: string; kind: 'commodity' | 'crypto'; monthly_roll: boolean;
   refreshing: boolean; error: string | null;
 };
+/** How far ahead to look: 30 days or 2 months. */
+export type Span = 'month' | 'two';
 export type Item = Head & {
   summary: { updated: string; origin: string; price: number; change: number; state: number;
-    range_20d: number; chance_up: number; mandelbrot?: { state: number; move: number; right: number } | null; since: string | null; young: boolean;
+    range_20d: number; chance_up: number; recent?: number[];
+    spans?: Partial<Record<Span, { range: number; mandelbrot: { state: number; move: number; right: number | null } }>>; since: string | null; young: boolean;
   } | null;
 };
 export type Forecast = { h: number; price: number; median: number; low: number; high: number; trust: number; chance_up: number; within?: Record<string, number> };
@@ -29,6 +32,18 @@ export type Backtest = {
 };
 export type Rates = { date: string | null; rates: Record<string, number>; names: Record<string, string> };
 export type Point = { date: string; close: number };
+type Said = { state: number; move: number; right: number | null; miss: number; runs: number[] };
+export type Stops = {
+  side: number; entry: number; fixed: number | null; predicted: { day: number; price: number }[];
+  past: { n: number; fixed?: StopResult; predicted?: StopResult; none?: StopResult };
+};
+/** Both formulas over one span. `before` is what each said one span ago. */
+export type SpanReport = {
+  h: number; end: string; since: string; n: number; low: number; high: number; held: number | null; no_change: number; hold: number;
+  oneway: Said & { before: number }; mandelbrot: Said & { before: number[]; path: number[]; stops: Stops };
+};
+export type Outlook = { days: Point[]; c: [number, number]; fit: number[]; spans: Record<Span, SpanReport> };
+export type Live = { checked: number; prices: Record<string, { price: number; time: number }> };
 export type StopResult = { won: number; average: number; worst: number };
 export type Report = {
   updated: string; origin: string; price: number; change: number; days: number;
@@ -46,21 +61,35 @@ export type Report = {
   } | null;
   factors: { name: string; date: string; change_1d: number; change_20d: number }[];
   chaos: { lyapunov: number; p_value: number; nonlinear_structure: boolean; horizon_days: number | null } | null;
-  mandelbrot?: {
-    stops?: {
-      side: number; entry: number; fixed: number | null; predicted: { day: number; price: number }[];
-      past: { n: number; fixed?: StopResult; predicted?: StopResult; none?: StopResult };
-    };
-    move: number; state: number; c: [number, number]; ahead: number; days: Point[]; curve: number[];
-    past: { since: string; n: number; right: number; miss: number; miss_no_change: number; runs: number[]; hold: number };
-  } | null;
+  outlook?: Outlook | null;
   track_record: { h: number; n: number; in_band: number; mae: number; random_walk_mae: number }[];
 };
 export type Detail = Head & { report: Report | null };
 
 /** The hosted page carries its data inside it and has no server to talk to. */
-const embedded = (globalThis as { __FORECASTS__?: Record<string, unknown> }).__FORECASTS__;
+type Published = Record<string, unknown> & { '/meta'?: { build: string; made: string } };
+let embedded = (globalThis as { __FORECASTS__?: Published }).__FORECASTS__;
 export const isHostedPage = embedded !== undefined;
+
+const getJson = async (url: string) => {
+  // Asks the server each time, but a file that has not changed is not downloaded again
+  const r = await fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(`Server answered ${r.status}`);
+  return r.json();
+};
+
+/** Swap in newly published forecasts without reloading. True if the app itself has changed too. */
+export async function takeNewForecasts(): Promise<boolean> {
+  if (!embedded) return false;
+  const next = (await getJson('./forecasts.json')) as Published;
+  if (next['/meta']?.build !== embedded['/meta']?.build) return true;
+  embedded = next;
+  return false;
+}
+
+/** Latest prices, which are renewed every few minutes between the daily forecasts. */
+export const loadLive = (): Promise<Live> =>
+  getJson(embedded ? process.env.EXPO_PUBLIC_LIVE_URL ?? './live.json' : `${API}/live`);
 
 /** Fetch JSON; if the server is unreachable, fall back to the last copy. */
 export async function load<T>(path: string): Promise<{ data: T; stale: boolean }> {

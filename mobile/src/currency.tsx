@@ -4,6 +4,7 @@ import { Text } from 'react-native';
 import { load, type Rates } from './api';
 import { plain, useTheme } from './theme';
 import { useDates } from './dates';
+import { useLive } from './live';
 import { Picker } from './ui';
 
 type Choice = { code: string; rates: Rates; choose: (code: string) => void };
@@ -14,10 +15,11 @@ const KEY = 'currency';
 export function CurrencyProvider({ children }: { children: ReactNode }) {
   const [wanted, setWanted] = useState('USD');
   const [rates, setRates] = useState(none);
+  const { version } = useLive();
+  useEffect(() => { AsyncStorage.getItem(KEY).then((c) => { if (c) setWanted(c); }).catch(() => {}); }, []);
   useEffect(() => {
-    AsyncStorage.getItem(KEY).then((c) => { if (c) setWanted(c); }).catch(() => {});
     load<Rates>('/rates').then(({ data }) => { if (data?.rates) setRates(data); }).catch(() => {});
-  }, []);
+  }, [version]);
   const choose = (c: string) => { setWanted(c); AsyncStorage.setItem(KEY, c).catch(() => {}); };
   // Without a rate, stay in dollars rather than show a wrong price.
   const code = rates.rates[wanted] ? wanted : 'USD';

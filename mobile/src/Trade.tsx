@@ -37,8 +37,8 @@ export function Trade({ id, name, r }: { id: string; name: string; r: Report }) 
   const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
   const up = strongest(r.forecasts).chance_up;
   const p = r.plan;
-  const { formula } = useFormula();
-  const own = r.mandelbrot?.stops;
+  const { formula, span } = useFormula();
+  const own = r.outlook?.spans[span].mandelbrot.stops;
   const matches = side === 'Buy' ? 1 : -1;
   // Selling a coin you own ends the trade, so there is nothing left to protect.
   const closing = side === 'Sell' && venues.every((v) => v.note === COIN);

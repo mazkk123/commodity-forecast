@@ -1,13 +1,11 @@
 import { Text, View } from 'react-native';
-import type { Report } from './api';
+import type { Stops } from './api';
 import { useMoney } from './currency';
 import { pct, signed, useTheme } from './theme';
 import { Card, Row } from './ui';
 
-type Stops = NonNullable<NonNullable<Report['mandelbrot']>['stops']>;
-
 /** A stop that stays put and one that follows the formula's path, with what each could cost. */
-export function MandelStops({ s }: { s: Stops }) {
+export function MandelStops({ s, days }: { s: Stops; days: number }) {
   const t = useTheme();
   const { money, code } = useMoney();
   const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
@@ -43,7 +41,7 @@ export function MandelStops({ s }: { s: Stops }) {
           <Row cells={['Worst result', signed(f.worst), signed(p.worst), signed(none.worst)]} />
           <Row cells={['Made money', pct(f.won, 0), pct(p.won, 0), pct(none.won, 0)]} />
           <Text style={[small, { marginTop: 8 }]}>
-            Each trade lasted up to 20 days; fees are not included. Stops limit losses. They do not make the forecast more likely to be right, and a sudden jump can go past them.
+            Each trade lasted up to {days} days; fees are not included. Stops limit losses. They do not make the forecast more likely to be right, and a sudden jump can go past them.
           </Text>
         </View>
       )}

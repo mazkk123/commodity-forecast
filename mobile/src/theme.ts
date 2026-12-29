@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 
@@ -14,10 +15,32 @@ const watch = (changed: () => void) => {
   seen.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   return () => seen.disconnect();
 };
-export const useTheme = (): Theme => {
-  const device = useColorScheme();
-  return (useSyncExternalStore(watch, forced, forced) ?? device) === 'dark' ? dark : light;
+
+/** The user's own choice wins over the page and the device. */
+export type Look = 'auto' | 'light' | 'dark';
+const LOOK = 'theme';
+const isLook = (v: unknown): v is Look => v === 'auto' || v === 'light' || v === 'dark';
+let look: Look = 'auto';
+const listeners = new Set<() => void>();
+const apply = (v: Look) => {
+  look = v;
+  if (root) root.style.colorScheme = v === 'auto' ? 'light dark' : v;    // scroll bars and the keyboard
+  listeners.forEach((f) => f());
 };
+if (root) {      // read at once on the web, so the page does not flash the wrong colours
+  try { const v = window.localStorage.getItem(LOOK); apply(isLook(v) ? v : 'auto'); } catch { apply('auto'); }
+} else AsyncStorage.getItem(LOOK).then((v) => { if (isLook(v)) apply(v); }).catch(() => {});
+const listen = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
+export const useLook = () => useSyncExternalStore(listen, () => look, () => look);
+export const chooseLook = (v: Look) => { apply(v); AsyncStorage.setItem(LOOK, v).catch(() => {}); };
+
+export const useIsDark = () => {
+  const device = useColorScheme();
+  const page = useSyncExternalStore(watch, forced, forced);
+  const own = useLook();
+  return (own !== 'auto' ? own : page ?? device) === 'dark';
+};
+export const useTheme = (): Theme => (useIsDark() ? dark : light);
 
 // Use useMoney() from currency.tsx in screens, so the chosen currency applies.
 // Cents are noise on five-digit prices, and would not fit the tables on a phone.

@@ -3,17 +3,20 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } 
 import { isHostedPage, load, requestRefresh, type Detail } from './api';
 import { Chart } from './Chart';
 import { Scorecard } from './Scorecard';
-import { CurrencyButton, RateNote, useMoney } from './currency';
+import { RateNote, useMoney } from './currency';
 import { horizonLabel, pct, signed, stateLabel, trendLabel, useTheme } from './theme';
-import { DateButton, useDates } from './dates';
+import { useDates } from './dates';
+import { RefreshLine, useLatest, useLive } from './live';
+import { Settings } from './Settings';
 import { Margins, Opportunity } from './Opportunity';
 import { FormulaSwitch, useFormula } from './formula';
-import { Mandelbrot, MandelbrotRecord } from './Mandelbrot';
+import { Records } from './Mandelbrot';
+import { Outlook } from './Outlook';
 import { MandelStops } from './MandelStops';
 import { strongest, verdict } from './verdict';
 import { Trade } from './Trade';
 import { StopGuide } from './StopGuide';
-import { Card, CheckForUpdate, Foldout, Row } from './ui';
+import { Card, Foldout, Row } from './ui';
 
 // The book's pattern codes, in plain words
 const PATTERNS: Record<string, string> = {
@@ -39,7 +42,9 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
     }
   }, [id]);
 
-  useEffect(() => { reload(); }, [reload]);
+  const { version } = useLive();
+  const latest = useLatest();
+  useEffect(() => { reload(); }, [reload, version]);
   // While the server is training, check back until it finishes.
   useEffect(() => {
     if (!d?.refreshing) return;
@@ -61,7 +66,8 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
   const body = { color: t.text, fontSize: 14, lineHeight: 20 } as const;
   const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
   const r = d?.report;
-  const { formula } = useFormula();
+  const { formula, span } = useFormula();
+  const seen = r ? latest(id, r) : null;
   const best = r ? strongest(r.forecasts) : undefined;
   const anyEdge = r?.backtest.some((b) => b.beats_random_walk);
 
@@ -72,7 +78,7 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
         <Pressable onPress={onBack} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
           <Text style={{ color: t.series, fontSize: 16 }}>‹ All markets</Text>
         </Pressable>
-        <View style={{ flexDirection: 'row', gap: 8 }}><DateButton /><CurrencyButton /></View>
+        <Settings label="Settings" title="Settings" />
       </View>
       {!!notice && <Text style={[small, { marginBottom: 12 }]}>{notice}</Text>}
       {!d && !notice && <ActivityIndicator />}
@@ -81,33 +87,23 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
         <>
           <Text accessibilityRole="header" style={{ color: t.text, fontSize: 22, fontWeight: '700' }}>{d.name}</Text>
           <Text style={{ color: t.text, fontSize: 34, fontWeight: '600', marginTop: 4 }}>
-            {money(r.price)} <Text style={{ fontSize: 15, color: t.muted, fontWeight: '400' }}>{unit(d.unit)}  {signed(r.change)}</Text>
+            {money(seen!.price)} <Text style={{ fontSize: 15, color: t.muted, fontWeight: '400' }}>{unit(d.unit)}  {signed(seen!.change)}</Text>
           </Text>
           <Text style={[small, { marginBottom: 12 }]}>
-            {d.note}. Close of {day(r.origin)}{r.live ? `; live ${money(r.live.price)}` : ''}
+            {d.note}. {seen!.time ? `Latest price at ${moment(seen!.time)}. Last close ${money(r.price)} on ${day(r.origin)}.` : `Close of ${day(r.origin)}.`}
           </Text>
 
           <RateNote />
 
+          {r.outlook ? <Outlook o={r.outlook} daily={d.kind === 'crypto'} answer={r.young ? 'Wait. This coin is too new to judge' : `${verdict(best!.chance_up)}, with a ${pct(best!.chance_up, 0)} chance of rising`} />
+            : <Text style={[body, { marginBottom: 12 }]}>There is not enough price history here to look 30 days ahead.</Text>}
           <FormulaSwitch />
-          {formula === 'mandelbrot' ? (
-            <>
-              {r.mandelbrot ? (
-                <Mandelbrot m={r.mandelbrot} answer={r.young ? 'Wait (too new)' : `${verdict(best!.chance_up)} (${pct(best!.chance_up, 0)} chance of rising)`} />
-              ) : <Text style={[body, { marginBottom: 12 }]}>There is not enough price history here for the Mandelbrot formula.</Text>}
-              {!!r.mandelbrot?.stops && <MandelStops s={r.mandelbrot.stops} />}
-              <Trade id={d.id} name={d.name} r={r} />
-              {!!r.mandelbrot && <Foldout title="How the formula did before"><MandelbrotRecord m={r.mandelbrot} /></Foldout>}
-              <Foldout title="Investment opportunity"><Opportunity r={r} /></Foldout>
-            </>
-          ) : (
-            <>
-              <Opportunity r={r} />
-              <Trade id={d.id} name={d.name} r={r} />
-              {!!r.plan && <Foldout title="Stop-loss guide"><StopGuide plan={r.plan} monthlyRoll={d.monthly_roll} /></Foldout>}
-            </>
-          )}
-          <Foldout title="Price chart and range">
+          {formula === 'mandelbrot' ? !!r.outlook && <MandelStops s={r.outlook.spans[span].mandelbrot.stops} days={r.outlook.spans[span].h} />
+            : !!r.plan && <StopGuide plan={r.plan} monthlyRoll={d.monthly_roll} />}
+          <Trade id={d.id} name={d.name} r={r} />
+          <Foldout title="Investment opportunity"><Opportunity r={r} /></Foldout>
+          {!!r.outlook && <Foldout title="How both formulas did before"><Records o={r.outlook} /></Foldout>}
+          <Foldout title="Price range, next 20 days">
           <Card title="Price and 80% forecast range">
             <Chart history={r.history} forecasts={r.forecasts} />
             {d.monthly_roll && (
@@ -197,7 +193,7 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
           )}
           </Foldout>
 
-          {isHostedPage ? <CheckForUpdate /> : (
+          {isHostedPage ? <RefreshLine /> : (
             <Pressable onPress={retrain} disabled={d.refreshing} accessibilityRole="button"
               style={{ backgroundColor: t.series, opacity: d.refreshing ? 0.5 : 1, borderRadius: 10, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: '#ffffff', fontSize: 16, fontWeight: '600' }}>

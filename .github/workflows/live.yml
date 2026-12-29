@@ -1,0 +1,26 @@
+# Fetches the latest prices every 10 minutes (GitHub may start it late) and keeps them as the
+# only file on the "live" branch, where the page reads them. No training, nothing to install.
+name: Live prices
+on:
+  schedule:
+    - cron: "3-59/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: live-prices
+  cancel-in-progress: true
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 backend/forecaster/live.py "$RUNNER_TEMP/live.json"
+          git checkout -q --orphan live-new
+          git rm -rfq .
+          cp "$RUNNER_TEMP/live.json" live.json
+          git add live.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Latest prices"
+          git push -q --force origin HEAD:live

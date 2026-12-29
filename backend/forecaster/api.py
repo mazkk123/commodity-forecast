@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from . import calls, service
+from . import calls, live, service
 from .data import INSTRUMENTS, remove_rolls
 from .store import Store
 
@@ -86,10 +86,17 @@ def commodities():
             "state": r["signal"]["state"], "since": r["signal"].get("since"), "young": r.get("young", False),
             "chance_up": top[1] if top else 0.5,
             "range_20d": r["forecasts"][-1]["high"] / r["forecasts"][-1]["median"] - 1,
-            "mandelbrot": {"state": m["state"], "move": m["move"], "right": m["past"]["right"]} if (m := r.get("mandelbrot")) else None,
+            "recent": [d["close"] for d in o["days"][-30:]] if (o := r.get("outlook")) else [],
+            "spans": {k: {"range": s["high"] / r["price"] - 1, "mandelbrot": {f: s["mandelbrot"][f] for f in ("state", "move", "right")}}
+                      for k, s in o["spans"].items()} if o else {},
         } if r else None
         out.append(head(id) | {"summary": s})
     return out
+
+
+@app.get("/live")
+def live_prices():
+    return live.cached()
 
 
 @app.get("/rates")
