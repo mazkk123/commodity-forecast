@@ -17,7 +17,8 @@ from concurrent.futures import ThreadPoolExecutor
 TICKERS = {"copper": "HG=F", "gold": "GC=F", "silver": "SI=F", "bitcoin": "BTC-USD", "ethereum": "ETH-USD", "bnb": "BNB-USD",
            "solana": "SOL-USD", "xrp": "XRP-USD", "cardano": "ADA-USD", "dogecoin": "DOGE-USD", "pump": "PUMP36507-USD", "litecoin": "LTC-USD",
            "microsoft": "MSFT", "amazon": "AMZN", "apple": "AAPL", "nvidia": "NVDA", "oracle": "ORCL",
-           "meta": "META", "moderna": "MRNA", "jpmorgan": "JPM", "arm": "ARM"}
+           "meta": "META", "moderna": "MRNA", "jpmorgan": "JPM", "arm": "ARM",
+           "google": "GOOGL", "tencent": "TCEHY", "nintendo": "NTDOY", "take-two": "TTWO", "roblox": "RBLX", "netease": "NTES"}
 EVERY = 300
 _saved: tuple[float, dict] = (0.0, {})
 _lock = threading.Lock()

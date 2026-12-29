@@ -68,7 +68,12 @@ INSTRUMENTS = {i.id: i for i in [
         ("nvidia", "Nvidia", "NVDA", "Nasdaq"), ("oracle", "Oracle", "ORCL", "New York Stock Exchange"),
         ("meta", "Meta", "META", "Nasdaq"),
         ("moderna", "Moderna", "MRNA", "Nasdaq"), ("jpmorgan", "JPMorgan Chase", "JPM", "New York Stock Exchange"),
-        ("arm", "Arm", "ARM", "Nasdaq")]),
+        ("arm", "Arm", "ARM", "Nasdaq"),
+        ("google", "Google (Alphabet)", "GOOGL", "Nasdaq"),
+        # Tencent and Nintendo: their dollar shares, sold directly between US brokers, so every price here is in dollars
+        ("tencent", "Tencent", "TCEHY", "US over-the-counter"), ("nintendo", "Nintendo", "NTDOY", "US over-the-counter"),
+        ("take-two", "Take-Two", "TTWO", "Nasdaq"), ("roblox", "Roblox", "RBLX", "New York Stock Exchange"),
+        ("netease", "NetEase", "NTES", "Nasdaq")]),
 ]}
 
 

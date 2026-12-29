@@ -27,6 +27,8 @@ const VENUES: Record<string, Venue[]> = {
   pump: [coinbase('pump-fun-solana'), kraken('pump')], litecoin: [coinbase('litecoin')],
   microsoft: [share('msft')], amazon: [share('amzn')], apple: [share('aapl')], nvidia: [share('nvda')], oracle: [share('orcl')],
   meta: [share('meta')], moderna: [share('mrna')], jpmorgan: [share('jpm')], arm: [share('arm')],
+  google: [share('googl')], nintendo: [share('ntdoy')], 'take-two': [share('ttwo')], roblox: [share('rblx')], netease: [share('ntes')],
+  tencent: [{ ...share('0700.hk'), note: `This opens Tencent’s Hong Kong share, priced in Hong Kong dollars. The prices and stop-losses in this app are for its US dollar share, so do not copy them across. ${SHARE}` }],
 };
 
 /** Hands over to the user's own investment app. No account details or orders pass through here. */
