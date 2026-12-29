@@ -95,6 +95,23 @@ Checked on the first 900 days of 14 other coins: 80% ranges held 77% / 77% / 79%
 Prices can be shown in 22 currencies. The model works in dollars; the app converts at
 the latest rate, past prices included. Riyal and dirham use their official fixed rates.
 
+## Chaos models trained by backpropagation (29 Dec 2026): tested, not adopted
+Three learned maps from delay vectors of recent moves (plus distance from the 60-day average
+and a 250-day Hurst exponent) to the next move: a small neural network, a quadratic equation,
+and a network whose core is the Mandelbrot iteration z -> z*z + c, with c learned. Refitted
+every 250 days, tested on 87,932 unseen forecasts per model for 14 markets since 2017.
+Error is against "no change" (below 1 is better), after shrinking by held-out skill.
+
+| Model | Direction right | Error | Better / worse, of 42 |
+|---|---|---|---|
+| Neural network | 50.8% | 1.006 | 5 / 32 |
+| Quadratic equation | 50.3% | 1.006 | 6 / 30 |
+| Mandelbrot iteration | 50.7% | 1.006 | 3 / 32 |
+
+The code is sound: on a truly chaotic series (Henon map) the Mandelbrot model's one-step
+error was 0.026, and on pure noise it correctly claimed nothing. On market data it matched
+past prices (correlation 0.57) but not new ones (0.04), so it memorised rather than learned.
+
 ## Fixed margins (29 Dec 2026)
 Each market shows the chance of ending within 5%, 10% or 15% of today's price, from how far
 its past forecasts were off, scaled to how jumpy it is now. Checked since 2017 using only
