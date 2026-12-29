@@ -14,7 +14,7 @@ def make(n=1900):
 
 
 def test_daily_cycle_revises_retrains_and_scores(tmp_path, monkeypatch):
-    monkeypatch.setattr(service, "walk_forward", lambda ds, **_: {"h": ds.h})
+    monkeypatch.setattr(service, "walk_forward", lambda ds, **_: {"h": ds.h, "n": 100})
     monkeypatch.setattr(service.chaos, "chaos_test", lambda *a: {})
     factor = lambda t: make()
     store, bars = Store(str(tmp_path / "t.db")), make()
@@ -128,3 +128,11 @@ def test_currency_rates_survive_a_dead_feed(tmp_path):
     def dead(code):
         raise OSError("down")
     assert service.rates(store, dead)["rates"]["GBP"] == 0.78
+
+
+def test_backtest_dates_match_the_bars(tmp_path):
+    store = Store(str(tmp_path / "t.db"))
+    r = service.refresh(store, "pump", lambda i: (make(540), None), lambda t: make())
+    dates = list(store.bars("pump").index)
+    for test in r["backtest"]:
+        assert dates.index(test["since"]) + test["n"] + test["h"] == 540

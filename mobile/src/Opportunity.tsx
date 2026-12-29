@@ -38,7 +38,7 @@ export function Opportunity({ r }: { r: Report }) {
   const small = { color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 8 } as const;
   const best = strongest(r.forecasts);
   const far = r.forecasts[r.forecasts.length - 1];
-  const held = r.backtest[r.backtest.length - 1].band_coverage;
+  const test = r.backtest[r.backtest.length - 1];
   const say = r.young ? 'Wait' : verdict(best.chance_up);
   const low = far.low / far.price - 1, high = far.high / far.price - 1;
   // "Each 1,000" is an amount in the chosen currency, not a dollar price to convert.
@@ -69,7 +69,7 @@ export function Opportunity({ r }: { r: Report }) {
         <Row cells={['Price', money(far.low), money(far.high)]} />
         <Row cells={[`1,000 ${code} becomes`, worth(low), worth(high)]} />
       </View>
-      <Text style={small}>In past tests the price ended between these two {pct(held, 0)} of the time. It can go past either one. Fees are not included.</Text>
+      <Text style={small}>In {test.n.toLocaleString('en-US')} daily tests{test.since ? ` since ${day(test.since)}` : ''}, the price ended inside its range {pct(test.band_coverage, 0)} of the time. It can go past either one. Fees are not included.</Text>
 
       <View style={{ marginTop: 12 }}>
         <Row head cells={['One-Way Formula', '']} />

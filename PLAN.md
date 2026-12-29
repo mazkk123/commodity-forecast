@@ -95,6 +95,17 @@ Checked on the first 900 days of 14 other coins: 80% ranges held 77% / 77% / 79%
 Prices can be shown in 22 currencies. The model works in dollars; the app converts at
 the latest rate, past prices included. Riyal and dirham use their official fixed rates.
 
+## Testing back to 2017 (29 Dec 2026)
+Tests now start in 2017, or once a market has 1,700 days of history (Bitcoin and Litecoin
+2019, most other coins 2022, Solana December 2024). Over 87,932 forecasts for 14 markets the
+model leaned up or down in 26% and was right 50.4% of the time; 80% ranges held 79.6%.
+No year was above 54%. Claims of 70% or more were right 50% of the time (738).
+
+Training window, on the same 75,899 test forecasts (error against "no change", below 1 is better):
+last 2,500 days 1.0015, only 2017 onwards 1.0020, all history 1.0013. Direction right
+50.4%, 50.2% and 51.0%. All history beat the current window in 11 of 42 cases and lost
+in 12, so the window stays as it is.
+
 ## Opportunity summary and trading links (29 Dec 2026)
 Each market opens with a verdict (buy at 70% chance of rising or more, sell at 30% or
 less, otherwise wait), what 1,000 would likely become over 20 days, and where to exit.

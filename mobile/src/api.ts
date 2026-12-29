@@ -23,7 +23,7 @@ export type Call = { id: string; name: string; h: number; side: 'buy' | 'sell'; 
 export type Calls = { threshold: number; calls: Call[]; closest: Call[]; past_claims: number; past_right: number };
 export type Score = { rmse_vs_random_walk: number; direction_hit_rate: number | null; dm_p: number };
 export type Backtest = {
-  h: number; n: number; hybrid: Score; formula_only: Score; chaos_only: Score;
+  h: number; n: number; since?: string; hybrid: Score; formula_only: Score; chaos_only: Score;
   band_coverage: number; beats_random_walk: boolean;
   recent: { made: string; due: string; start: number; forecast: number; low: number; high: number; actual: number; in_range: boolean }[];
 };

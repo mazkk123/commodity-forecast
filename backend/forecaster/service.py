@@ -58,6 +58,9 @@ def rates(store: Store, fetch=data.fetch_currency) -> dict:
             "names": {"USD": "US dollar"} | {c: n for c, n in data.CURRENCIES.items() if c in out}}
 
 
+TEST_FROM = "2017-01-01"      # score every forecast since then, or since a market has enough history
+
+
 def range_model(store: Store) -> RangeModel | None:
     """Volatility model trained on every stored market and outside influence."""
     traded = {i.ref for i in data.INSTRUMENTS.values()}
@@ -105,7 +108,9 @@ def refresh(store: Store, id: str, fetch=data.fetch, fetch_factor=data.fetch_fac
              "raw_up": float(model.chance_up(ds, len(bars) - 1)[0])}
         store.add_forecast(id, origin, h, f)
         forecasts.append(f)
-        tests.append(with_prices(walk_forward(ds, learner=learner, min_rows=YOUNG_ROWS if young else MIN_ROWS), bars, h))
+        test = walk_forward(ds, learner=learner, min_rows=YOUNG_ROWS if young else MIN_ROWS,
+                            max_test=max(1250, int((bars.index >= TEST_FROM).sum()) - h))
+        tests.append(with_prices(test, bars, h) | {"since": bars.index[len(bars) - h - test["n"]]})
     s = ds.signals
     events = s[s["event"] != ""]
     last = s.iloc[-1]
