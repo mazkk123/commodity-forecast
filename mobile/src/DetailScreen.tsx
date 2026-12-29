@@ -7,7 +7,10 @@ import { CurrencyButton, RateNote, useMoney } from './currency';
 import { horizonLabel, pct, signed, stateLabel, trendLabel, useTheme } from './theme';
 import { DateButton, useDates } from './dates';
 import { Margins, Opportunity } from './Opportunity';
-import { Mandelbrot } from './Mandelbrot';
+import { FormulaSwitch, useFormula } from './formula';
+import { Mandelbrot, MandelbrotRecord } from './Mandelbrot';
+import { MandelStops } from './MandelStops';
+import { strongest, verdict } from './verdict';
 import { Trade } from './Trade';
 import { StopGuide } from './StopGuide';
 import { Card, CheckForUpdate, Foldout, Row } from './ui';
@@ -58,6 +61,8 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
   const body = { color: t.text, fontSize: 14, lineHeight: 20 } as const;
   const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
   const r = d?.report;
+  const { formula } = useFormula();
+  const best = r ? strongest(r.forecasts) : undefined;
   const anyEdge = r?.backtest.some((b) => b.beats_random_walk);
 
   return (
@@ -84,10 +89,25 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
 
           <RateNote />
 
-          <Opportunity r={r} />
-          <Margins r={r} />
-          <Trade id={d.id} name={d.name} r={r} />
-
+          <FormulaSwitch />
+          {formula === 'mandelbrot' ? (
+            <>
+              {r.mandelbrot ? (
+                <Mandelbrot m={r.mandelbrot} answer={r.young ? 'Wait (too new)' : `${verdict(best!.chance_up)} (${pct(best!.chance_up, 0)} chance of rising)`} />
+              ) : <Text style={[body, { marginBottom: 12 }]}>There is not enough price history here for the Mandelbrot formula.</Text>}
+              {!!r.mandelbrot?.stops && <MandelStops s={r.mandelbrot.stops} />}
+              <Trade id={d.id} name={d.name} r={r} />
+              {!!r.mandelbrot && <Foldout title="How the formula did before"><MandelbrotRecord m={r.mandelbrot} /></Foldout>}
+              <Foldout title="Investment opportunity"><Opportunity r={r} /></Foldout>
+            </>
+          ) : (
+            <>
+              <Opportunity r={r} />
+              <Trade id={d.id} name={d.name} r={r} />
+              {!!r.plan && <Foldout title="Stop-loss guide"><StopGuide plan={r.plan} monthlyRoll={d.monthly_roll} /></Foldout>}
+            </>
+          )}
+          <Foldout title="Price chart and range">
           <Card title="Price and 80% forecast range">
             <Chart history={r.history} forecasts={r.forecasts} />
             {d.monthly_roll && (
@@ -103,12 +123,10 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
             </View>
             <Text style={[small, { marginTop: 8 }]}>50% is a coin flip. The app calls a buy at 70% or more and a sell at 30% or less.</Text>
           </Card>
+          </Foldout>
+          <Foldout title="Choose your margin"><Margins r={r} /></Foldout>
 
-          {!!r.plan && <StopGuide plan={r.plan} monthlyRoll={d.monthly_roll} />}
-
-          <Scorecard tests={r.backtest} />
-
-          {!!r.mandelbrot && <Mandelbrot m={r.mandelbrot} />}
+          <Foldout title="Forecast vs actual"><Scorecard tests={r.backtest} /></Foldout>
 
           <Foldout title="Signals, tests and details">
           <Card title="One-Way Formula signal">
@@ -169,8 +187,6 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
             </Text>
             <Text style={small}>Surrogate test p = {r.chaos.p_value.toFixed(2)}; Lyapunov exponent {r.chaos.lyapunov.toFixed(2)} per day</Text>
           </Card>}
-          </Foldout>
-
           {r.track_record.length > 0 && (
             <Card title="Live track record">
               <Row head cells={['Horizon', 'Forecasts', 'In range', 'Avg miss', 'No-change miss']} />
@@ -179,6 +195,7 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
               ))}
             </Card>
           )}
+          </Foldout>
 
           {isHostedPage ? <CheckForUpdate /> : (
             <Pressable onPress={retrain} disabled={d.refreshing} accessibilityRole="button"

@@ -8,6 +8,9 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .model import ewma_vol
+from .stops import PF_DAYS
+
 FIT, AHEAD = 120, 20        # days matched, days run on
 STEP, YEARS, FEE = 5, 5, 0.002
 FLAT = 0.01                 # a smaller move than this counts as sideways
@@ -77,6 +80,53 @@ def follow(price: np.ndarray, up: dict[int, bool], begin: int, first: int) -> fl
     return money * (1 - FEE) if held else money
 
 
+def state_of(curve: np.ndarray) -> int:
+    move = np.expm1(curve[-1] - curve[FIT - 1])
+    return 0 if abs(move) < FLAT else 1 if move > 0 else -1
+
+
+def stop_paths(x: np.ndarray, curve: np.ndarray, side: int, vol: float) -> tuple[np.ndarray, np.ndarray]:
+    """Stops for each of the next AHEAD days, as log prices.
+    Fixed: PF_DAYS typical daily moves from the entry, never changed.
+    Predicted: the formula's path drawn from today's price, less the gap that held 9 in
+    10 of the days it was matched to (at least 2 typical moves). It only ever tightens."""
+    fixed = np.full(AHEAD, np.log1p(-side * min(PF_DAYS * vol, 0.9)) + x[-1])
+    gap = max(float(np.quantile(np.abs(curve[:FIT] - x[-FIT:]), 0.9)), 2 * vol)
+    path = x[-1] + curve[FIT:] - curve[FIT - 1] - side * gap
+    return fixed, side * np.maximum.accumulate(side * path)
+
+
+def trade(high: np.ndarray, low: np.ndarray, close: np.ndarray, entry: float, side: int, stop: np.ndarray | None) -> float:
+    """Result of one trade held for AHEAD days unless its stop is hit first."""
+    if stop is not None:
+        for h, l, c, s in zip(high, low, close, stop):
+            worst, good = (l, h) if side > 0 else (h, l)
+            if side * (worst - s) <= 0:
+                # If the whole day was beyond the stop, assume the day's close
+                return side * ((s if side * (good - s) >= 0 else c) / entry - 1)
+    return side * (close[-1] / entry - 1)
+
+
+def stop_guide(bars: pd.DataFrame, x: np.ndarray, vol: np.ndarray, curve: np.ndarray, paths: dict) -> dict:
+    """Both stops for today's forecast, and how each did on every past one."""
+    high, low, close = (bars[c].to_numpy(float) for c in ("high", "low", "close"))
+    past = {"fixed": [], "predicted": [], "none": []}
+    for t, p in paths.items():
+        side = state_of(p)
+        if t + AHEAD > len(x) - 1 or not side:
+            continue
+        ahead = slice(t + 1, t + 1 + AHEAD)
+        fixed, moving = stop_paths(x[: t + 1], p, side, vol[t])
+        for name, s in (("fixed", np.exp(fixed)), ("predicted", np.exp(moving)), ("none", None)):
+            past[name].append(trade(high[ahead], low[ahead], close[ahead], close[t], side, s))
+    side = state_of(curve)
+    fixed, moving = stop_paths(x, curve, side or 1, vol[-1])
+    return {"side": side, "entry": float(close[-1]), "fixed": float(np.exp(fixed[0])) if side else None,
+            "predicted": [{"day": d, "price": float(np.exp(moving[d - 1]))} for d in (1, 5, 10, AHEAD)] if side else [],
+            "past": {"n": len(past["none"])} | {k: {"won": float(np.mean(np.array(v) > 0)), "average": float(np.mean(v)),
+                                                    "worst": float(np.min(v))} for k, v in past.items() if v}}
+
+
 def report(bars: pd.DataFrame) -> dict | None:
     """Today's match, and how the same method did over the last five years."""
     x = np.log(bars["close"].to_numpy(float))
@@ -93,7 +143,7 @@ def report(bars: pd.DataFrame) -> dict | None:
     real = np.array([np.expm1(x[t + AHEAD] - x[t]) for t in due])
     price = np.exp(x)
     move = float(np.expm1(curve[-1] - curve[FIT - 1]))      # the curve's own direction, as tested
-    return {"move": move, "state": 0 if abs(move) < FLAT else 1 if move > 0 else -1, "c": [c.real, c.imag], "ahead": AHEAD,
+    return {"move": move, "state": state_of(curve), "stops": stop_guide(bars, x, ewma_vol(x), curve, paths), "c": [c.real, c.imag], "ahead": AHEAD,
             "days": [{"date": d, "close": float(p)} for d, p in bars["close"].tail(FIT).items()],
             "curve": [float(v) for v in np.exp(curve)],
             "past": {"since": bars.index[begin], "n": len(due),

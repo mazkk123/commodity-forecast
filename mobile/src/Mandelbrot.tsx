@@ -97,17 +97,14 @@ function Match({ m }: { m: Data }) {
 }
 
 /** The Mandelbrot iteration matched to the price, with its record. Never feeds the buy or sell verdict. */
-export function Mandelbrot({ m }: { m: Data }) {
+export function Mandelbrot({ m, answer }: { m: Data; answer: string }) {
   const t = useTheme();
   const { money } = useMoney();
-  const { day } = useDates();
   const body = { color: t.text, fontSize: 14, lineHeight: 20 } as const;
   const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
   const end = m.curve[m.curve.length - 1];
   const p = m.past;
   const worse = p.miss >= p.miss_no_change;
-  const usd = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`;
-  const average = p.runs.reduce((a, b) => a + b, 0) / p.runs.length;
   return (
     <Card title="Mandelbrot formula (experiment)">
       <Text style={small}>Forecast for the next {m.ahead} days</Text>
@@ -115,14 +112,28 @@ export function Mandelbrot({ m }: { m: Data }) {
       <Text style={[body, { marginBottom: 12 }]}>
         The formula moves {signed(m.move)} and ends at {money(end)}. Its up or down forecasts were right {pct(p.right, 0)} of the time; a coin flip is 50%.{' '}
         {worse ? 'Do not rely on this. In past tests it missed by more than assuming the price stays the same.'
-          : 'It missed by a little less than assuming the price stays the same. That can be luck.'}
+          : 'It missed by a little less than assuming the price stays the same. That can be luck.'}{' '}
+        The app’s tested answer is: {answer}.
       </Text>
       <Match m={m} />
       <Text style={[small, { marginTop: 8 }]}>
         The formula z → z² + c is matched to the last {m.days.length} days, then runs on alone after the grey line. A close match to the past does not mean it knows what comes next.
       </Text>
+    </Card>
+  );
+}
 
-      <View style={{ marginTop: 12 }}>
+/** How the formula did before, and where this market sits in the set. */
+export function MandelbrotRecord({ m }: { m: Data }) {
+  const t = useTheme();
+  const { day } = useDates();
+  const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
+  const p = m.past;
+  const usd = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`;
+  const average = p.runs.reduce((a, b) => a + b, 0) / p.runs.length;
+  return (
+    <Card title="How the Mandelbrot formula did">
+      <View>
         <Row head cells={[`${p.n} tests since ${day(p.since)}`, 'Formula', 'No change']} />
         <Row cells={['Average miss', pct(p.miss), pct(p.miss_no_change)]} />
         <Row cells={['Right about up or down', pct(p.right, 0), '–']} />
@@ -139,7 +150,7 @@ export function Mandelbrot({ m }: { m: Data }) {
 
       <TheSet c={m.c} />
       <Text style={[small, { marginTop: 4 }]}>
-        The Mandelbrot set. The dot is this market’s c: {m.c[0].toFixed(4)} {m.c[1] < 0 ? '−' : '+'} {Math.abs(m.c[1]).toFixed(4)}i. This section does not affect the Buy, Sell or Wait answer above.
+        The Mandelbrot set. The dot is this market’s c: {m.c[0].toFixed(4)} {m.c[1] < 0 ? '−' : '+'} {Math.abs(m.c[1]).toFixed(4)}i. The formula does not affect the app’s Buy, Sell or Wait answer.
       </Text>
     </Card>
   );

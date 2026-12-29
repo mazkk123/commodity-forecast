@@ -86,7 +86,7 @@ def commodities():
             "state": r["signal"]["state"], "since": r["signal"].get("since"), "young": r.get("young", False),
             "chance_up": top[1] if top else 0.5,
             "range_20d": r["forecasts"][-1]["high"] / r["forecasts"][-1]["median"] - 1,
-            "mandelbrot": {"state": m["state"], "right": m["past"]["right"]} if (m := r.get("mandelbrot")) else None,
+            "mandelbrot": {"state": m["state"], "move": m["move"], "right": m["past"]["right"]} if (m := r.get("mandelbrot")) else None,
         } if r else None
         out.append(head(id) | {"summary": s})
     return out

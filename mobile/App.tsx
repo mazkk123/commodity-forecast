@@ -6,8 +6,9 @@ import { isHostedPage, load, type Call, type Calls, type Item } from './src/api'
 import { DetailScreen } from './src/DetailScreen';
 import { CurrencyButton, CurrencyProvider, RateNote, useMoney } from './src/currency';
 import { DateButton, DatesProvider, useDates } from './src/dates';
+import { FormulaProvider, FormulaSwitch, useFormula, type Formula } from './src/formula';
 import { verdict } from './src/verdict';
-import { horizonLabel, pct, signed, trendColor, trendLabel, useTheme } from './src/theme';
+import { forecastLabel, horizonLabel, pct, signed, trendColor, trendLabel, useTheme } from './src/theme';
 import { Card, CheckForUpdate, Chips } from './src/ui';
 
 const callText = (c: Call) => `${c.side === 'buy' ? '▲ Buy' : '▼ Sell'} ${c.name}`;
@@ -22,28 +23,26 @@ function TopCalls({ data, onOpen }: { data: Calls; onOpen: (id: string) => void 
   return (
     <Card title={`Buy or sell now (${need}+ chance)`}>
       {!found && <Text style={{ color: t.text, fontSize: 18, fontWeight: '600' }}>None today</Text>}
-      {!found && data.closest.length > 0 && (
-        <Text style={[small, { marginTop: 4 }]}>Closest, but not strong enough to act on:</Text>
-      )}
-      {(found ? data.calls : data.closest).map((c) => (
+      {data.calls.map((c) => (
         <Pressable key={c.id} onPress={() => onOpen(c.id)} accessibilityRole="button"
           style={{ minHeight: 44, justifyContent: 'center', borderTopWidth: 1, borderTopColor: t.line, marginTop: 6, paddingTop: 6 }}>
-          <Text style={{ color: t.text, fontSize: found ? 20 : 15, fontWeight: found ? '700' : '400' }}>{found ? callText(c) : c.name}</Text>
-          <Text style={{ color: found ? t.text : t.muted, fontSize: 13 }}>{callDetail(c)}</Text>
+          <Text style={{ color: t.text, fontSize: 20, fontWeight: '700' }}>{callText(c)}</Text>
+          <Text style={{ color: t.text, fontSize: 13 }}>{callDetail(c)}</Text>
         </Pressable>
       ))}
       <Text style={[small, { marginTop: 8 }]}>
-        A market appears here only when the tested chance reaches {need}. That is rare
-        {data.past_claims > 0 ? `: when the model felt that sure in the past, it was right only ${pct(data.past_right / data.past_claims, 0)} of the time.` : '.'} Not financial advice.
+        {data.past_claims > 0 ? `When the model felt this sure before, it was right ${pct(data.past_right / data.past_claims, 0)} of the time. ` : ''}Not financial advice.
       </Text>
     </Card>
   );
 }
 
-type Trend = 'all' | 'up' | 'down';
+type Trend = 'all' | 'up' | 'down' | 'flat';
 type Kind = 'all' | Item['kind'];
 const KINDS = [['all', 'All markets'], ['commodity', 'Commodities'], ['crypto', 'Crypto']] as const;
-const inTrend = (i: Item, f: Trend) => f === 'all' || (f === 'up' ? 1 : -1) === Math.sign(i.summary?.state ?? 0);
+const stateOf = (i: Item, f: Formula) => (f === 'mandelbrot' ? i.summary?.mandelbrot?.state : i.summary?.state);
+const WANTED = { up: 1, down: -1, flat: 0 };
+const inTrend = (i: Item, trend: Trend, f: Formula) => trend === 'all' || stateOf(i, f) === WANTED[trend];
 
 function ListScreen({ onOpen, trend, setTrend, kind, setKind }: {
   onOpen: (id: string) => void; trend: Trend; setTrend: (f: Trend) => void; kind: Kind; setKind: (k: Kind) => void;
@@ -75,9 +74,10 @@ function ListScreen({ onOpen, trend, setTrend, kind, setKind }: {
     return () => sub.remove();
   }, [reload]);
 
+  const { formula } = useFormula();
   const ofKind = items.filter((i) => kind === 'all' || i.kind === kind);
-  const shown = ofKind.filter((i) => inTrend(i, trend));
-  const count = (f: Trend) => ofKind.filter((i) => inTrend(i, f)).length;
+  const shown = ofKind.filter((i) => inTrend(i, trend, formula));
+  const count = (f: Trend) => ofKind.filter((i) => inTrend(i, f, formula)).length;
 
   return (
     <FlatList
@@ -93,9 +93,11 @@ function ListScreen({ onOpen, trend, setTrend, kind, setKind }: {
           <View style={{ height: 12 }} />
           {calls && items.some((i) => i.summary) && <TopCalls data={calls} onOpen={onOpen} />}
           <RateNote />
+          <FormulaSwitch onChange={() => setTrend('all')} />
           <Chips value={kind} onChange={setKind} options={KINDS.map(([id, label]) => ({ id, label }))} />
           <Chips value={trend} onChange={setTrend} options={[
-            { id: 'all', label: 'Any trend' }, { id: 'up', label: `▲ Up (${count('up')})` }, { id: 'down', label: `▼ Down (${count('down')})` }]} />
+            { id: 'all', label: 'Any' }, { id: 'up', label: `▲ Up ${count('up')}` }, { id: 'down', label: `▼ Down ${count('down')}` },
+            ...(formula === 'mandelbrot' ? [{ id: 'flat' as const, label: `– Flat ${count('flat')}` }] : [])]} />
         </View>
       }
       ListEmptyComponent={items.length > 0 ? <Text style={{ color: t.muted, fontSize: 15, marginBottom: 16 }}>No markets match these filters.</Text> : undefined}
@@ -107,16 +109,22 @@ function ListScreen({ onOpen, trend, setTrend, kind, setKind }: {
             <Text style={{ color: t.text, fontSize: 17, fontWeight: '600' }}>{i.name}</Text>
             {i.summary ? (
               <>
-                <Text style={{ color: trendColor(t, i.summary.state), fontSize: 15, fontWeight: '600', marginTop: 4 }}>{trendLabel(i.summary.state)}</Text>
+                {formula === 'mandelbrot' ? i.summary.mandelbrot ? (
+                  <>
+                    <Text style={{ color: trendColor(t, i.summary.mandelbrot.state), fontSize: 15, fontWeight: '600', marginTop: 4 }}>
+                      {forecastLabel(i.summary.mandelbrot.state)} {signed(i.summary.mandelbrot.move)}
+                    </Text>
+                    <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>next 20 days · right {pct(i.summary.mandelbrot.right, 0)} before</Text>
+                  </>
+                ) : <Text style={{ color: t.muted, fontSize: 13, marginTop: 4 }}>Too little history</Text> : (
+                  <>
+                    <Text style={{ color: trendColor(t, i.summary.state), fontSize: 15, fontWeight: '600', marginTop: 4 }}>{trendLabel(i.summary.state)}</Text>
                 {!!i.summary.since && <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>since {day(i.summary.since)}</Text>}
+                  </>
+                )}
                 <Text style={{ color: t.text, fontSize: 14, marginTop: 6 }}>
                   {i.summary.young ? 'Wait · too new to judge' : `${verdict(i.summary.chance_up)} · ${pct(i.summary.chance_up, 0)} chance of rising`}
                 </Text>
-                {!!i.summary.mandelbrot && (
-                  <Text style={{ color: t.muted, fontSize: 13, marginTop: 4 }}>
-                    Mandelbrot {['▼ Down', '– Flat', '▲ Up'][i.summary.mandelbrot.state + 1]} ({pct(i.summary.mandelbrot.right, 0)} right)
-                  </Text>
-                )}
               </>
             ) : (
               <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>{i.refreshing ? 'Fetching and training…' : i.error ?? 'Waiting for first update'}</Text>
@@ -155,10 +163,10 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
         <StatusBar style="auto" />
-        <DatesProvider><CurrencyProvider>
+        <DatesProvider><FormulaProvider><CurrencyProvider>
           {open ? <DetailScreen id={open} onBack={() => setOpen(null)} />
             : <ListScreen onOpen={setOpen} trend={trend} setTrend={setTrend} kind={kind} setKind={setKind} />}
-        </CurrencyProvider></DatesProvider>
+        </CurrencyProvider></FormulaProvider></DatesProvider>
       </SafeAreaView>
     </SafeAreaProvider>
   );

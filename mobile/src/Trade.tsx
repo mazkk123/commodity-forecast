@@ -4,6 +4,7 @@ import type { Report } from './api';
 import { useMoney } from './currency';
 import { pct, signed, useTheme } from './theme';
 import { Card, Sheet } from './ui';
+import { useFormula } from './formula';
 import { strongest, verdict } from './verdict';
 
 const COIN = 'You buy or sell the coin itself, so you can only sell what you own there.';
@@ -36,9 +37,13 @@ export function Trade({ id, name, r }: { id: string; name: string; r: Report }) 
   const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
   const up = strongest(r.forecasts).chance_up;
   const p = r.plan;
+  const { formula } = useFormula();
+  const own = r.mandelbrot?.stops;
+  const matches = side === 'Buy' ? 1 : -1;
   // Selling a coin you own ends the trade, so there is nothing left to protect.
   const closing = side === 'Sell' && venues.every((v) => v.note === COIN);
-  const stop = p && p.stop !== null && p.side === (side === 'Buy' ? 1 : -1) ? p.stop : null;
+  const stop = p && p.stop !== null && p.side === matches ? p.stop : null;
+  const away = (v: number) => `${money(v)} (${signed(v / r.price - 1)})`;
   return (
     <Card title="Buy or sell">
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -57,7 +62,10 @@ export function Trade({ id, name, r }: { id: string; name: string; r: Report }) 
               : `This app does not suggest this now: ${pct(up, 0)} chance of rising.`}
         </Text>
         {!closing && <Text style={body}>
-          {stop !== null ? `Stop-loss to consider: ${money(stop)} (${signed(stop / r.price - 1)} from the last close). Prices there can differ slightly.`
+          {formula === 'mandelbrot' ? own && own.side === matches && own.fixed !== null
+            ? `Mandelbrot stop-loss to consider: fixed ${away(own.fixed)}, or predicted ${away(own.predicted[0].price)}. Prices there can differ slightly.`
+            : `The Mandelbrot forecast gives no stop-loss for a ${side.toLowerCase()} right now.`
+            : stop !== null ? `Stop-loss to consider: ${money(stop)} (${signed(stop / r.price - 1)} from the last close). Prices there can differ slightly.`
             : `The One-Way Formula gives no stop-loss for a ${side.toLowerCase()} right now.`}
         </Text>}
         {venues.map((v) => (

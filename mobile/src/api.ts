@@ -15,7 +15,7 @@ export type Head = {
 };
 export type Item = Head & {
   summary: { updated: string; origin: string; price: number; change: number; state: number;
-    range_20d: number; chance_up: number; mandelbrot?: { state: number; right: number } | null; since: string | null; young: boolean;
+    range_20d: number; chance_up: number; mandelbrot?: { state: number; move: number; right: number } | null; since: string | null; young: boolean;
   } | null;
 };
 export type Forecast = { h: number; price: number; median: number; low: number; high: number; trust: number; chance_up: number; within?: Record<string, number> };
@@ -29,6 +29,7 @@ export type Backtest = {
 };
 export type Rates = { date: string | null; rates: Record<string, number>; names: Record<string, string> };
 export type Point = { date: string; close: number };
+export type StopResult = { won: number; average: number; worst: number };
 export type Report = {
   updated: string; origin: string; price: number; change: number; days: number;
   added: number; revised: number; young?: boolean;
@@ -46,6 +47,10 @@ export type Report = {
   factors: { name: string; date: string; change_1d: number; change_20d: number }[];
   chaos: { lyapunov: number; p_value: number; nonlinear_structure: boolean; horizon_days: number | null } | null;
   mandelbrot?: {
+    stops?: {
+      side: number; entry: number; fixed: number | null; predicted: { day: number; price: number }[];
+      past: { n: number; fixed?: StopResult; predicted?: StopResult; none?: StopResult };
+    };
     move: number; state: number; c: [number, number]; ahead: number; days: Point[]; curve: number[];
     past: { since: string; n: number; right: number; miss: number; miss_no_change: number; runs: number[]; hold: number };
   } | null;

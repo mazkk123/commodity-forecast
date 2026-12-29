@@ -102,6 +102,12 @@ Its run-on is labelled uptrend, downtrend or sideways (under 1%), always beside 
 verdict. For the six commodities it was right about direction 48% to 53% of the time, missed by
 more than "no change" in all six, and beat buy and hold in 2 of 24 runs.
 
+A switch picks the One-Way Formula or Mandelbrot for trends, filters and market pages. The
+Mandelbrot stop guide has a fixed stop (4 typical daily moves) and a predicted one that follows
+the formula's path, less the gap that held on 9 in 10 matched days. Over 191 to 345 past
+forecasts per market (78 for Pump.fun) stops left the average result near zero but cut the worst: copper -23%
+with no stop, -10% fixed, -8% predicted.
+
 ## Large traders' positions and a fitted chaos curve (29 Dec 2026): tested, not adopted
 **CFTC weekly report** (publicreporting.cftc.gov): speculators', funds' and small traders' net
 positions and their changes, used only from after publication. 13 markets since 2017 (no iron ore:
