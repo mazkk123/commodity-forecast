@@ -114,9 +114,11 @@ The Mandelbrot and Julia stop guides have a fixed stop (4 typical daily moves) a
 follows the formula's path, less the gap that held on 9 in 10 matched days.
 
 ## Live prices
-`live.yml` runs `live.py` every 10 minutes (GitHub may start it late) and keeps the result as the
-only file on the `live` branch. The page reads it every 5 minutes, and also swaps in newly
-published forecasts. Prices move; the forecasts are still made once a day. Iron ore and oil have
+The page checks for new prices and newly published forecasts every 5 minutes. Coins come straight
+from Kraken's public price service. Copper, gold and silver come from a file on the `live` branch,
+which `live.yml` renews with `live.py`. It asks to run every 10 minutes, but GitHub starts
+scheduled jobs late: none ran in the first hour, and one daily run began five hours late. Prices
+move; the forecasts are still made once a day. Iron ore and oil have
 no live price: Yahoo's iron ore quote is frozen, and the oil forecasts use the EIA spot price.
 
 ## Large traders' positions and a fitted chaos curve (29 Dec 2026): tested, not adopted

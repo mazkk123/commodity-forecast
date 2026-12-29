@@ -91,9 +91,23 @@ export async function takeNewForecasts(): Promise<boolean> {
   return false;
 }
 
-/** Latest prices, which are renewed every few minutes between the daily forecasts. */
-export const loadLive = (): Promise<Live> =>
-  getJson(embedded ? process.env.EXPO_PUBLIC_LIVE_URL ?? './live.json' : `${API}/live`);
+// Kraken's public prices, by the names it answers with. No account or key is involved.
+const KRAKEN: Record<string, string> = { XXBTZUSD: 'bitcoin', XETHZUSD: 'ethereum', BNBUSD: 'bnb', SOLUSD: 'solana', XXRPZUSD: 'xrp',
+  ADAUSD: 'cardano', XDGUSD: 'dogecoin', PUMPUSD: 'pump', XLTCZUSD: 'litecoin' };
+async function coins(): Promise<Live['prices']> {
+  const { result } = (await getJson(`https://api.kraken.com/0/public/Ticker?pair=${Object.keys(KRAKEN).join(',')}`)) as { result: Record<string, { c: string[] }> };
+  const time = Math.floor(Date.now() / 1000);
+  return Object.fromEntries(Object.entries(result).filter(([k, v]) => KRAKEN[k] && Number(v.c[0]) > 0).map(([k, v]) => [KRAKEN[k], { price: Number(v.c[0]), time }]));
+}
+
+/** Latest prices between the daily forecasts. The hosted page asks Kraken for coins; the
+    file kept by the live.yml job covers metals, and coins if Kraken does not answer. */
+export async function loadLive(): Promise<Live> {
+  if (!embedded) return getJson(`${API}/live`);
+  const [file, fresh] = await Promise.allSettled([getJson(process.env.EXPO_PUBLIC_LIVE_URL ?? './live.json') as Promise<Live>, coins()]);
+  if (file.status === 'rejected' && fresh.status === 'rejected') throw file.reason;
+  return { checked: Math.floor(Date.now() / 1000), prices: { ...(file.status === 'fulfilled' ? file.value.prices : {}), ...(fresh.status === 'fulfilled' ? fresh.value : {}) } };
+}
 
 /** Fetch JSON; if the server is unreachable, fall back to the last copy. */
 export async function load<T>(path: string): Promise<{ data: T; stale: boolean }> {

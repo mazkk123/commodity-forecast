@@ -1,4 +1,4 @@
-# Fetches the latest prices every 10 minutes (GitHub may start it late) and keeps them as the
+# Fetches the latest prices, at best every 10 minutes (GitHub often starts it much later), and keeps them as the
 # only file on the "live" branch, where the page reads them. No training, nothing to install.
 name: Live prices
 on:
