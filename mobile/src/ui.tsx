@@ -97,7 +97,7 @@ export function Row({ cells, head }: { cells: string[]; head?: boolean }) {
     <View style={{ flexDirection: 'row', paddingVertical: 7, borderTopWidth: head ? 0 : 1, borderTopColor: t.line }}>
       {cells.map((c, i) => (
         <Text key={i} style={{
-          flex: 1, fontSize: head ? 12 : 14, color: head ? t.muted : t.text,
+          flex: 1, fontSize: head ? (cells.length > 4 ? 11 : 12) : cells.length > 4 ? 13 : 14, color: head ? t.muted : t.text,
           textAlign: i ? 'right' : 'left', fontVariant: ['tabular-nums'],
         }}>{c}</Text>
       ))}

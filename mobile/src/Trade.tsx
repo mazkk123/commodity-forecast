@@ -4,7 +4,7 @@ import type { Report } from './api';
 import { useMoney } from './currency';
 import { pct, signed, useTheme } from './theme';
 import { Card, Sheet } from './ui';
-import { useFormula } from './formula';
+import { NAMES, useFormula } from './formula';
 import { strongest, verdict } from './verdict';
 
 const COIN = 'You buy or sell the coin itself, so you can only sell what you own there.';
@@ -37,8 +37,7 @@ export function Trade({ id, name, r }: { id: string; name: string; r: Report }) 
   const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
   const up = strongest(r.forecasts).chance_up;
   const p = r.plan;
-  const { formula, span } = useFormula();
-  const own = r.outlook?.spans[span].mandelbrot.stops;
+  const { picked, span } = useFormula();
   const matches = side === 'Buy' ? 1 : -1;
   // Selling a coin you own ends the trade, so there is nothing left to protect.
   const closing = side === 'Sell' && venues.every((v) => v.note === COIN);
@@ -61,13 +60,13 @@ export function Trade({ id, name, r }: { id: string; name: string; r: Report }) 
             : verdict(up) === side ? `This app sees a possible ${side.toLowerCase()}: ${pct(up, 0)} chance of rising.`
               : `This app does not suggest this now: ${pct(up, 0)} chance of rising.`}
         </Text>
-        {!closing && <Text style={body}>
-          {formula === 'mandelbrot' ? own && own.side === matches && own.fixed !== null
-            ? `Mandelbrot stop-loss to consider: fixed ${away(own.fixed)}, or predicted ${away(own.predicted[0].price)}. Prices there can differ slightly.`
-            : `The Mandelbrot forecast gives no stop-loss for a ${side.toLowerCase()} right now.`
-            : stop !== null ? `Stop-loss to consider: ${money(stop)} (${signed(stop / r.price - 1)} from the last close). Prices there can differ slightly.`
-            : `The One-Way Formula gives no stop-loss for a ${side.toLowerCase()} right now.`}
-        </Text>}
+        {!closing && picked.map((k) => {
+          const own = k === 'oneway' ? null : r.outlook?.spans[span][k].stops;
+          const at = k === 'oneway' ? stop !== null && away(stop)
+            : own && own.side === matches && own.fixed !== null && `fixed ${away(own.fixed)}, or predicted ${away(own.predicted[0].price)}`;
+          return <Text key={k} style={body}>{at ? `${NAMES[k]} stop-loss to consider: ${at}.` : `${NAMES[k]} gives no stop-loss for a ${side.toLowerCase()} right now.`}</Text>;
+        })}
+        {!closing && <Text style={[small, { marginBottom: 8 }]}>Measured from the last close. Prices there can differ slightly.</Text>}
         {venues.map((v) => (
           <View key={v.app} style={{ borderTopWidth: 1, borderTopColor: t.line, paddingVertical: 12 }}>
             <Pressable onPress={() => { Linking.openURL(v.url); }} accessibilityRole="link"

@@ -9,10 +9,11 @@ import { useDates } from './dates';
 import { RefreshLine, useLatest, useLive } from './live';
 import { Settings } from './Settings';
 import { Margins, Opportunity } from './Opportunity';
-import { FormulaSwitch, useFormula } from './formula';
-import { Records } from './Mandelbrot';
+import { FormulaSwitch, NAMES, useFormula } from './formula';
+import { Finished, StopTable, Thousand } from './Results';
+import { HowItWorks } from './Sets';
 import { Outlook } from './Outlook';
-import { MandelStops } from './MandelStops';
+import { PathStops } from './PathStops';
 import { strongest, verdict } from './verdict';
 import { Trade } from './Trade';
 import { StopGuide } from './StopGuide';
@@ -66,7 +67,7 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
   const body = { color: t.text, fontSize: 14, lineHeight: 20 } as const;
   const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
   const r = d?.report;
-  const { formula, span } = useFormula();
+  const { shown, span } = useFormula();
   const seen = r ? latest(id, r) : null;
   const best = r ? strongest(r.forecasts) : undefined;
   const anyEdge = r?.backtest.some((b) => b.beats_random_walk);
@@ -95,14 +96,35 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
 
           <RateNote />
 
-          {r.outlook ? <Outlook o={r.outlook} daily={d.kind === 'crypto'} answer={r.young ? 'Wait. This coin is too new to judge' : `${verdict(best!.chance_up)}, with a ${pct(best!.chance_up, 0)} chance of rising`} />
-            : <Text style={[body, { marginBottom: 12 }]}>There is not enough price history here to look 30 days ahead.</Text>}
           <FormulaSwitch />
-          {formula === 'mandelbrot' ? !!r.outlook && <MandelStops s={r.outlook.spans[span].mandelbrot.stops} days={r.outlook.spans[span].h} />
-            : !!r.plan && <StopGuide plan={r.plan} monthlyRoll={d.monthly_roll} />}
+          {r.outlook ? <Outlook o={r.outlook} daily={d.kind === 'crypto'} answer={r.young ? 'Wait. This coin is too new to judge' : `${verdict(best!.chance_up)}, with a ${pct(best!.chance_up, 0)} chance of rising`} />
+            : <Text style={[body, { marginBottom: 12 }]}>There is no 30-day forecast here yet: too little price history, or the last update failed.</Text>}
+          {shown === 'oneway' ? !!r.plan && <StopGuide plan={r.plan} monthlyRoll={d.monthly_roll} />
+            : !r.outlook ? null : shown === 'all' ? <StopTable r={r} o={r.outlook} />
+              : <PathStops name={NAMES[shown]} s={r.outlook.spans[span][shown].stops} days={r.outlook.spans[span].h} />}
           <Trade id={d.id} name={d.name} r={r} />
-          <Foldout title="Investment opportunity"><Opportunity r={r} /></Foldout>
-          {!!r.outlook && <Foldout title="How both formulas did before"><Records o={r.outlook} /></Foldout>}
+          {!!r.outlook && <Foldout title="Forecast vs actual"><Finished o={r.outlook} /></Foldout>}
+          {!!r.outlook && <Foldout title="What $1,000 became"><Thousand o={r.outlook} /></Foldout>}
+          {(shown === 'mandelbrot' || shown === 'julia') && !!r.outlook && <Foldout title="How it works"><HowItWorks o={r.outlook} which={shown} /></Foldout>}
+          {shown === 'oneway' && <Foldout title="Signals">
+          <Card title="One-Way Formula signal">
+            <Text style={{ color: t.text, fontSize: 20, fontWeight: '600' }}>Main trend: {trendLabel(r.signal.state)}</Text>
+            {r.signal.level !== null && (
+              <Text style={body}>Last signal at {money(r.signal.level)}</Text>
+            )}
+            {!!r.signal.prelim && (
+              <Text style={body}>Early warning: the trend may be turning {r.signal.prelim > 0 ? 'up' : 'down'}, not confirmed yet.</Text>
+            )}
+            <View style={{ marginTop: 8 }}>
+              <Row head cells={['Date', 'Signal', 'Type', 'Pattern']} />
+              {r.signal.events.map((e) => (
+                <Row key={e.date} cells={[day(e.date), stateLabel(e.state), e.event, PATTERNS[e.setup] ?? '–']} />
+              ))}
+            </View>
+          </Card>
+          </Foldout>}
+          {shown === 'all' && <Foldout title="The app’s tested model">
+          <Opportunity r={r} />
           <Foldout title="Price range, next 20 days">
           <Card title="Price and 80% forecast range">
             <Chart history={r.history} forecasts={r.forecasts} />
@@ -122,25 +144,9 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
           </Foldout>
           <Foldout title="Choose your margin"><Margins r={r} /></Foldout>
 
-          <Foldout title="Forecast vs actual"><Scorecard tests={r.backtest} /></Foldout>
+          <Foldout title="Model forecasts vs actual"><Scorecard tests={r.backtest} /></Foldout>
 
-          <Foldout title="Signals, tests and details">
-          <Card title="One-Way Formula signal">
-            <Text style={{ color: t.text, fontSize: 20, fontWeight: '600' }}>Main trend: {trendLabel(r.signal.state)}</Text>
-            {r.signal.level !== null && (
-              <Text style={body}>Last signal at {money(r.signal.level)}</Text>
-            )}
-            {!!r.signal.prelim && (
-              <Text style={body}>Early warning: the trend may be turning {r.signal.prelim > 0 ? 'up' : 'down'}, not confirmed yet.</Text>
-            )}
-            <View style={{ marginTop: 8 }}>
-              <Row head cells={['Date', 'Signal', 'Type', 'Pattern']} />
-              {r.signal.events.map((e) => (
-                <Row key={e.date} cells={[day(e.date), stateLabel(e.state), e.event, PATTERNS[e.setup] ?? '–']} />
-              ))}
-            </View>
-          </Card>
-
+          <Foldout title="Tests and details">
           <Card title="Can you rely on the direction?">
             <Text style={body}>
               {r.young ? 'This market is too new to test a direction on, so only its range is forecast.' : anyEdge
@@ -192,6 +198,7 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
             </Card>
           )}
           </Foldout>
+          </Foldout>}
 
           {isHostedPage ? <RefreshLine /> : (
             <Pressable onPress={retrain} disabled={d.refreshing} accessibilityRole="button"

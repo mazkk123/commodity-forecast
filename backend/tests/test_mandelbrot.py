@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from forecaster import mandelbrot as m, outlook
+from forecaster import julia, mandelbrot as m, outlook
 
 AHEAD = 20
 
@@ -33,9 +33,10 @@ def test_outlook_uses_only_the_past():
     x = 4 + np.cumsum(np.random.default_rng(3).normal(0, 0.01, 480))
     b, state = bars(x), np.tile(np.r_[np.ones(30), -np.ones(30)], 8)
     a = outlook.report(b, state, False)
-    assert len(a["days"]) == len(a["fit"]) == m.FIT and set(a["spans"]) == {"month", "two"}
+    assert len(a["days"]) == len(a["julia"]["fit"]) == len(a["mandelbrot"]["fit"]) == m.FIT and set(a["spans"]) == {"month", "two"}
     later = np.r_[x, x[-1] + np.cumsum(np.full(42, 0.05))]
     for s in a["spans"].values():
+        assert s["agree"]["n"] <= s["n"] and len(s["oneway"]["recent"]) == outlook.RECENT
         f = s["mandelbrot"]
         assert len(f["path"]) == len(f["before"]) == s["h"] and s["low"] < np.exp(x[-1]) < s["high"]
         assert abs(f["path"][-1] / np.exp(x[-1]) - 1 - f["move"]) < 1e-9 and f["state"] == m.state_of(f["move"])
@@ -46,6 +47,18 @@ def test_outlook_uses_only_the_past():
         assert np.allclose(same["mandelbrot"]["before"], f["path"])
         assert abs(same["oneway"]["before"] / (np.exp(x[-1]) * (1 + s["oneway"]["move"])) - 1) < 1e-9
     assert outlook.report(bars(x[:300]), state[:300], False) is None
+
+
+def test_julia_finds_a_start_inside_its_set_and_chooses_c_from_the_past():
+    j = julia.Julia(julia.c_of(0.98, 36), 60)
+    path, inside = julia.orbits(np.array([0.35 + 0.25j]), j.c, m.FIT + 60)
+    assert inside[0]
+    true = 4 + 0.05 * path[0].real + 0.02 * path[0].imag
+    curve, start = j.match(true[: m.FIT], 60)
+    assert np.abs(curve - true).max() < 0.002 and julia.orbits(np.array([start]), j.c, 180)[1][0]
+    x = 4 + np.cumsum(np.random.default_rng(8).normal(0, 0.01, 500))
+    later = np.r_[x[:301], x[301:] + 3]
+    assert julia.choose(x, 300, 60).c == julia.choose(later, 300, 60).c
 
 
 def test_outlook_record_counts_only_days_with_a_direction():

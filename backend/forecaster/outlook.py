@@ -1,4 +1,4 @@
-"""Both formulas side by side: where each says the price goes over the next 30 days
+"""Three formulas side by side: where each says the price goes over the next 30 days
 and 2 months, and how each did on the same past days, against "no change".
 
 Shown, never used: the Buy/Sell/Wait verdict comes from the tested model alone.
@@ -8,12 +8,13 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from . import mandelbrot as m
+from . import julia, mandelbrot as m
 from .dunnigan import beta
 from .model import COVERAGE, ewma_vol
 
 YEARS = 5
 WINDOW, LEAST = 750, 100    # past outcomes a range is set from
+RECENT = 8                  # finished forecasts listed
 # Days in 30 calendar days and in 2 months, and how often the past is tested.
 # The step divides both spans, so a trade can always be renewed on a tested day.
 DAILY, WEEKDAYS = {"month": 30, "two": 60, "step": 5}, {"month": 21, "two": 42, "step": 7}
@@ -44,40 +45,58 @@ def report(bars: pd.DataFrame, state: np.ndarray, daily: bool) -> dict | None:
     begin = max(m.FIT - 1, int((bars.index < since).sum()))
     if last - begin < 5 * longest:
         return None
-    curve, c = m.match(x[-m.FIT:], longest)
-    paths = {t: m.match(x[t - m.FIT + 1: t + 1], longest)[0] for t in range(begin, last, step)}
+    fixed = julia.choose(x, begin, longest)
+    matchers = {"mandelbrot": m.match, "julia": fixed.match}
+    window = lambda t: x[t - m.FIT + 1: t + 1]
+    today = {k: f(window(last), longest) for k, f in matchers.items()}
+    paths = {k: {t: f(window(t), longest)[0] for t in range(begin, last, step)} for k, f in matchers.items()}
+    tested = list(paths["julia"])
     out = {}
     for name, h in spans.items():
         scale = vol * np.sqrt(h)
         y = np.full(len(x), np.nan)
         y[:-h] = np.clip((x[h:] - x[:-h]) / scale[:-h], -8, 8)
         oneway = beta(state, y, h) * state * scale          # expected log move, known on the day
-        cut = {t: p[: m.FIT + h] for t, p in paths.items()}
-        due = np.array([t for t in paths if t + h <= last])
+        due = np.array([t for t in tested if t + h <= last])
         real = x[due + h] - x[due]
-        moves = np.array([cut[t][-1] - cut[t][m.FIT - 1] for t in due])
         size = np.abs(x[h:] - x[:-h]) / scale[:-h]
         half = half_width(size, last, h) * scale[-1]
         ranged = [t for t in due if t - h - 60 >= LEAST]
         then = last - h                                     # what each said one span ago
-        before = m.match(x[then - m.FIT + 1: then + 1], h)[0]
-        follow = lambda up: [m.follow(price, up, begin, begin + k, h) for k in range(0, h, step)]
-        now = curve[: m.FIT + h]
-        move = float(np.expm1(now[-1] - now[m.FIT - 1]))
+        sides = {"oneway": state[due]}
+
+        def scored(said: np.ndarray, side: np.ndarray, up: dict) -> dict:
+            return record(said, side, real) | {
+                "runs": [m.follow(price, up, begin, begin + k, h) for k in range(0, h, step)],
+                "recent": [{"date": bars.index[t + h], "forecast": float(price[t] * np.exp(f)), "actual": float(price[t + h]),
+                            "right": bool(np.sign(s) == np.sign(r)) if s else None}
+                           for t, f, s, r in list(zip(due, said, side, real))[-RECENT:][::-1]]}
+
         end = pd.Timestamp(bars.index[-1]) + (pd.Timedelta(days=h) if daily else pd.offsets.BDay(h))
-        out[name] = {
+        span = {
             "h": h, "end": end.strftime("%Y-%m-%d"), "since": bars.index[begin], "n": len(due),
             "low": float(price[-1] * np.exp(-half)), "high": float(price[-1] * np.exp(half)),
             "held": float(np.mean([abs(x[t + h] - x[t]) <= half_width(size, t, h) * scale[t] for t in ranged])) if ranged else None,
             "no_change": float(np.abs(np.expm1(real)).mean()), "hold": float(1000 * price[-1] / price[begin] * (1 - m.FEE) ** 2),
-            "oneway": record(oneway[due], state[due], real) | {
-                "state": int(state[-1]), "move": float(np.expm1(oneway[-1])), "before": float(price[then] * np.exp(oneway[then])),
-                "runs": follow({t: bool(state[t] > 0) for t in paths})},
-            "mandelbrot": record(moves, moves, real) | {
+            "oneway": scored(oneway[due], state[due], {t: bool(state[t] > 0) for t in tested}) | {
+                "state": int(state[-1]), "move": float(np.expm1(oneway[-1])), "before": float(price[then] * np.exp(oneway[then]))}}
+        for k, f in matchers.items():
+            cut = {t: p[: m.FIT + h] for t, p in paths[k].items()}
+            now, before = today[k][0][: m.FIT + h], f(window(then), h)[0]
+            moves = {t: float(p[-1] - p[m.FIT - 1]) for t, p in cut.items()}
+            said = sides[k] = np.array([moves[t] for t in due])
+            move = float(np.expm1(now[-1] - now[m.FIT - 1]))
+            span[k] = scored(said, said, {t: v > 0 for t, v in moves.items()}) | {
                 "state": m.state_of(move), "move": move,
                 "path": [float(v) for v in np.exp(x[-1] + now[m.FIT:] - now[m.FIT - 1])],
                 "before": [float(v) for v in np.exp(x[then] + before[m.FIT:] - before[m.FIT - 1])],
-                "runs": follow({t: bool(p[-1] > p[m.FIT - 1]) for t, p in cut.items()}),
-                "stops": m.stop_guide(bars, x, vol, now, cut, h)}}
+                "stops": m.stop_guide(bars, x, vol, now, cut, h)}
+        votes = np.sign(np.array(list(sides.values())))
+        same = np.abs(votes.sum(0)) == len(votes)           # days when all three pointed one way
+        span["agree"] = {"n": int(same.sum()), "right": float((votes[0] == np.sign(real))[same].mean()) if same.any() else None}
+        out[name] = span
+    point = lambda z: [z.real, z.imag]
+    fit = lambda k: [float(v) for v in np.exp(today[k][0][: m.FIT])]
     return {"days": [{"date": d, "close": float(p)} for d, p in bars["close"].tail(m.FIT).items()],
-            "c": [c.real, c.imag], "fit": [float(v) for v in np.exp(curve[: m.FIT])], "spans": out}
+            "mandelbrot": {"c": point(today["mandelbrot"][1]), "fit": fit("mandelbrot")},
+            "julia": {"c": point(fixed.c), "start": point(today["julia"][1]), "fit": fit("julia")}, "spans": out}

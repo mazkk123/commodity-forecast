@@ -5,7 +5,7 @@ import { pct, signed, useTheme } from './theme';
 import { Card, Row } from './ui';
 
 /** A stop that stays put and one that follows the formula's path, with what each could cost. */
-export function MandelStops({ s, days }: { s: Stops; days: number }) {
+export function PathStops({ name, s, days }: { name: string; s: Stops; days: number }) {
   const t = useTheme();
   const { money, code } = useMoney();
   const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
@@ -16,7 +16,7 @@ export function MandelStops({ s, days }: { s: Stops; days: number }) {
   const worth = (at: number) => Math.round(1000 * (1 + result(at))).toLocaleString('en-US');
   const { fixed: f, predicted: p, none } = s.past;
   return (
-    <Card title="Mandelbrot stop-loss guide">
+    <Card title={`${name} stop-loss guide`}>
       {s.side === 0 || s.fixed === null || first === undefined ? (
         <Text style={{ color: t.text, fontSize: 14, lineHeight: 20 }}>The forecast is sideways, so there is no trade to protect.</Text>
       ) : (

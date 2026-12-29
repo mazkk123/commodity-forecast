@@ -15,10 +15,11 @@ export type Head = {
 };
 /** How far ahead to look: 30 days or 2 months. */
 export type Span = 'month' | 'two';
+export type Strategy = 'oneway' | 'mandelbrot' | 'julia';
 export type Item = Head & {
   summary: { updated: string; origin: string; price: number; change: number; state: number;
     range_20d: number; chance_up: number; recent?: number[];
-    spans?: Partial<Record<Span, { range: number; mandelbrot: { state: number; move: number; right: number | null } }>>; since: string | null; young: boolean;
+    spans?: Partial<Record<Span, { range: number } & Record<Strategy, { state: number; move: number; right: number | null }>>>; since: string | null; young: boolean;
   } | null;
 };
 export type Forecast = { h: number; price: number; median: number; low: number; high: number; trust: number; chance_up: number; within?: Record<string, number> };
@@ -32,17 +33,20 @@ export type Backtest = {
 };
 export type Rates = { date: string | null; rates: Record<string, number>; names: Record<string, string> };
 export type Point = { date: string; close: number };
-type Said = { state: number; move: number; right: number | null; miss: number; runs: number[] };
+type Said = { state: number; move: number; right: number | null; miss: number; runs: number[];
+  recent: { date: string; forecast: number; actual: number; right: boolean | null }[] };
+type Curve = Said & { before: number[]; path: number[]; stops: Stops };
 export type Stops = {
   side: number; entry: number; fixed: number | null; predicted: { day: number; price: number }[];
   past: { n: number; fixed?: StopResult; predicted?: StopResult; none?: StopResult };
 };
-/** Both formulas over one span. `before` is what each said one span ago. */
+/** Every strategy over one span. `before` is what each said one span ago; `agree` counts days when all pointed one way. */
 export type SpanReport = {
   h: number; end: string; since: string; n: number; low: number; high: number; held: number | null; no_change: number; hold: number;
-  oneway: Said & { before: number }; mandelbrot: Said & { before: number[]; path: number[]; stops: Stops };
+  oneway: Said & { before: number }; mandelbrot: Curve; julia: Curve; agree: { n: number; right: number | null };
 };
-export type Outlook = { days: Point[]; c: [number, number]; fit: number[]; spans: Record<Span, SpanReport> };
+export type Pair = [number, number];
+export type Outlook = { days: Point[]; mandelbrot: { c: Pair; fit: number[] }; julia: { c: Pair; start: Pair; fit: number[] }; spans: Record<Span, SpanReport> };
 export type Live = { checked: number; prices: Record<string, { price: number; time: number }> };
 export type StopResult = { won: number; average: number; worst: number };
 export type Report = {

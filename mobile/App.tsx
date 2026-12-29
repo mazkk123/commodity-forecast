@@ -3,15 +3,15 @@ import { useEffect, useState } from 'react';
 import { BackHandler, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { load, type Call, type Calls, type Item, type Span } from './src/api';
+import { load, type Call, type Calls, type Item, type Span, type Strategy } from './src/api';
 import { DetailScreen } from './src/DetailScreen';
 import { CurrencyProvider, RateNote, useMoney } from './src/currency';
 import { DatesProvider } from './src/dates';
-import { FORMULAS, FormulaProvider, FormulaSwitch, SPANS, SpanSwitch, useFormula, type Formula } from './src/formula';
+import { FormulaProvider, FormulaSwitch, NAMES, SPANS, SpanSwitch, STRATEGIES, useFormula, type Shown } from './src/formula';
 import { LiveProvider, RefreshLine, useLatest, useLive } from './src/live';
 import { Settings } from './src/Settings';
 import { verdict } from './src/verdict';
-import { forecastLabel, horizonLabel, pct, signed, trendColor, trendLabel, useIsDark, useTheme } from './src/theme';
+import { forecastLabel, horizonLabel, pct, shortLabel, signed, trendColor, trendLabel, useIsDark, useTheme } from './src/theme';
 import { Card, Chips, Group } from './src/ui';
 
 const callText = (c: Call) => `${c.side === 'buy' ? '▲ Buy' : '▼ Sell'} ${c.name}`;
@@ -41,9 +41,11 @@ function TopCalls({ data, onOpen }: { data: Calls; onOpen: (id: string) => void 
 type Trend = 'all' | 'up' | 'down' | 'flat';
 type Kind = 'all' | Item['kind'];
 const KINDS = [['all', 'All'], ['commodity', 'Commodities'], ['crypto', 'Crypto']] as const;
-const stateOf = (i: Item, f: Formula, s: Span) => (f === 'mandelbrot' ? i.summary?.spans?.[s]?.mandelbrot.state : i.summary?.state);
+const stateOf = (i: Item, s: Strategy, span: Span) => (s === 'oneway' ? i.summary?.state : i.summary?.spans?.[span]?.[s].state);
 const WANTED = { up: 1, down: -1, flat: 0 };
-const inTrend = (i: Item, trend: Trend, f: Formula, s: Span) => trend === 'all' || stateOf(i, f, s) === WANTED[trend];
+/** Side by side, a market counts as up or down only when every strategy says so. */
+const inTrend = (i: Item, trend: Trend, shown: Shown, span: Span) =>
+  trend === 'all' || (shown === 'all' ? STRATEGIES : [shown]).every((s) => stateOf(i, s, span) === WANTED[trend]);
 
 /** The last 30 closes, as the card's picture. */
 function Spark({ values }: { values: number[] }) {
@@ -61,10 +63,9 @@ function Spark({ values }: { values: number[] }) {
 function MarketCard({ i, onOpen }: { i: Item; onOpen: (id: string) => void }) {
   const t = useTheme();
   const { money } = useMoney();
-  const { formula, span } = useFormula();
+  const { shown, picked, span } = useFormula();
   const latest = useLatest();
   const s = i.summary;
-  const m = s?.spans?.[span]?.mandelbrot;
   const now = s && latest(i.id, s);
   const small = { color: t.muted, fontSize: 12, marginTop: 2 } as const;
   return (
@@ -78,11 +79,22 @@ function MarketCard({ i, onOpen }: { i: Item; onOpen: (id: string) => void }) {
             <Text style={{ color: t.text, fontSize: 15, fontVariant: ['tabular-nums'] }}>{money(now.price)}</Text>
             <Text style={{ color: t.muted, fontSize: 12, fontVariant: ['tabular-nums'] }}>{signed(now.change)}</Text>
           </View>
-          {formula === 'oneway' || m ? (
-            <Text numberOfLines={1} style={{ color: trendColor(t, formula === 'oneway' ? s.state : m!.state), fontSize: 13, fontWeight: '600', marginTop: 4 }}>
-              {formula === 'oneway' ? trendLabel(s.state) : `${forecastLabel(m!.state)} ${signed(m!.move)}`}
-            </Text>
-          ) : <Text style={small}>Too little history</Text>}
+          {picked.map((k) => {
+            const said = s.spans?.[span]?.[k];
+            const state = stateOf(i, k, span);
+            if (state === undefined) return <Text key={k} style={small}>{shown === 'all' ? `${NAMES[k]}: no forecast yet` : 'No forecast yet'}</Text>;
+            if (shown !== 'all') return (
+              <Text key={k} numberOfLines={1} style={{ color: trendColor(t, state), fontSize: 13, fontWeight: '600', marginTop: 4 }}>
+                {k === 'oneway' ? trendLabel(state) : `${forecastLabel(state)} ${signed(said!.move)}`}
+              </Text>
+            );
+            return (
+              <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 3 }}>
+                <Text style={{ color: t.muted, fontSize: 12 }}>{NAMES[k]}</Text>
+                <Text style={{ color: trendColor(t, state), fontSize: 12, fontWeight: '600' }}>{shortLabel(state)}</Text>
+              </View>
+            );
+          })}
           <Text numberOfLines={1} style={small}>{s.young ? 'Wait · too new' : `${verdict(s.chance_up)} · ${pct(s.chance_up, 0)} to rise`}</Text>
         </>
       ) : <Text style={small}>{i.refreshing ? 'Fetching and training…' : i.error ?? 'Waiting for first update'}</Text>}
@@ -94,13 +106,15 @@ type Filters = { trend: Trend; kind: Kind; find: string };
 
 function ListScreen({ onOpen, filters, setFilters }: { onOpen: (id: string) => void; filters: Filters; setFilters: (f: Filters) => void }) {
   const t = useTheme();
-  const { formula, span } = useFormula();
+  const { shown, span } = useFormula();
   const { version, busy, check } = useLive();
   const { code } = useMoney();
   const [items, setItems] = useState<Item[]>([]);
   const [calls, setCalls] = useState<Calls | null>(null);
   const [notice, setNotice] = useState('');
-  const { trend, kind, find } = filters;
+  const { kind, find } = filters;
+  // Only these two can say "flat"; the strategy may have been changed on a market's page
+  const trend = filters.trend === 'flat' && shown !== 'mandelbrot' && shown !== 'julia' ? 'all' : filters.trend;
 
   useEffect(() => {
     (async () => {
@@ -117,8 +131,8 @@ function ListScreen({ onOpen, filters, setFilters }: { onOpen: (id: string) => v
 
   const word = find.trim().toLowerCase();
   const ofKind = items.filter((i) => (kind === 'all' || i.kind === kind) && `${i.name} ${i.id}`.toLowerCase().includes(word));
-  const shown = ofKind.filter((i) => inTrend(i, trend, formula, span));
-  const count = (f: Trend) => ofKind.filter((i) => inTrend(i, f, formula, span)).length;
+  const matching = ofKind.filter((i) => inTrend(i, trend, shown, span));
+  const count = (f: Trend) => ofKind.filter((i) => inTrend(i, f, shown, span)).length;
   const set = (f: Partial<Filters>) => setFilters({ ...filters, ...f });
   const found = calls?.calls ?? [];
 
@@ -130,11 +144,11 @@ function ListScreen({ onOpen, filters, setFilters }: { onOpen: (id: string) => v
           autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing"
           style={{ flex: 1, minWidth: 0, minHeight: 48, borderRadius: 24, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, color: t.text, fontSize: 16, paddingHorizontal: 18 }} />
         <Settings label={trend === 'all' ? 'Filters' : 'Filters · 1'} title="Filters and settings">
-          <Group title="Formula"><FormulaSwitch onChange={() => set({ trend: 'all' })} /></Group>
-          <Group title="Trend">
+          <Group title="Strategy"><FormulaSwitch onChange={() => set({ trend: 'all' })} /></Group>
+          <Group title={shown === 'all' ? 'Trend, where all three agree' : 'Trend'}>
             <Chips value={trend} onChange={(v) => set({ trend: v })} options={[
               { id: 'all', label: 'Any' }, { id: 'up', label: `▲ Up ${count('up')}` }, { id: 'down', label: `▼ Down ${count('down')}` },
-              ...(formula === 'mandelbrot' ? [{ id: 'flat' as const, label: `– Flat ${count('flat')}` }] : [])]} />
+              ...(shown === 'mandelbrot' || shown === 'julia' ? [{ id: 'flat' as const, label: `– Flat ${count('flat')}` }] : [])]} />
           </Group>
           <Group title="Look ahead"><SpanSwitch /></Group>
         </Settings>
@@ -150,16 +164,16 @@ function ListScreen({ onOpen, filters, setFilters }: { onOpen: (id: string) => v
       {!!notice && <Text style={{ color: t.muted, fontSize: 13, marginTop: 8 }}>{notice}</Text>}
       {found.length > 0 ? <TopCalls data={calls!} onOpen={onOpen} /> : (
         <Text style={{ color: t.muted, fontSize: 13, margin: 6, marginTop: 10 }}>
-          {[FORMULAS[formula], formula === 'mandelbrot' && SPANS[span], trend !== 'all' && `${{ up: 'Up', down: 'Down', flat: 'Flat' }[trend]} only`, code,
+          {[NAMES[shown], shown !== 'oneway' && SPANS[span], trend !== 'all' && `${shown === 'all' ? 'All three ' : ''}${{ up: 'up', down: 'down', flat: 'flat' }[trend]} only`, code,
             calls && 'No strong signal today'].filter(Boolean).join(' · ')}
         </Text>
       )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
-        {shown.map((i) => <MarketCard key={i.id} i={i} onOpen={onOpen} />)}
+        {matching.map((i) => <MarketCard key={i.id} i={i} onOpen={onOpen} />)}
         {/* keeps a last lone card the same width as the others */}
-        {shown.length > 0 && Array.from({ length: 5 }, (_, k) => <View key={k} style={{ flexGrow: 1, flexBasis: 150, maxWidth: 230, height: 0 }} />)}
+        {matching.length > 0 && Array.from({ length: 5 }, (_, k) => <View key={k} style={{ flexGrow: 1, flexBasis: 150, maxWidth: 230, height: 0 }} />)}
       </View>
-      {items.length > 0 && !shown.length && <Text style={{ color: t.text, fontSize: 15, margin: 6 }}>No markets match.</Text>}
+      {items.length > 0 && !matching.length && <Text style={{ color: t.text, fontSize: 15, margin: 6 }}>No markets match.</Text>}
       <View style={{ height: 8 }} />
       <RateNote />
       <RefreshLine />

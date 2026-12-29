@@ -21,6 +21,7 @@ log = logging.getLogger("forecaster")
 store = Store(os.environ.get("FORECAST_DB", "forecast.db"))
 COOLDOWN = timedelta(minutes=10)   # a public refresh button must not hammer the feed
 RETRY_SECONDS = 1800
+FORMULAS = ("oneway", "mandelbrot", "julia")
 _lock = threading.Lock()           # one training job at a time
 _errors: dict[str, str] = {}
 _attempt: dict[str, float] = {}
@@ -86,8 +87,8 @@ def commodities():
             "state": r["signal"]["state"], "since": r["signal"].get("since"), "young": r.get("young", False),
             "chance_up": top[1] if top else 0.5,
             "range_20d": r["forecasts"][-1]["high"] / r["forecasts"][-1]["median"] - 1,
-            "recent": [d["close"] for d in o["days"][-30:]] if (o := r.get("outlook")) else [],
-            "spans": {k: {"range": s["high"] / r["price"] - 1, "mandelbrot": {f: s["mandelbrot"][f] for f in ("state", "move", "right")}}
+            "recent": [d["close"] for d in o["days"][-30:]] if (o := r["outlook"]) else [],
+            "spans": {k: {"range": s["high"] / r["price"] - 1} | {f: {n: s[f][n] for n in ("state", "move", "right")} for f in FORMULAS}
                       for k, s in o["spans"].items()} if o else {},
         } if r else None
         out.append(head(id) | {"summary": s})
@@ -105,7 +106,14 @@ def currency_rates():
 
 
 def reports() -> dict:
-    return {(id, i.name): r for id, i in INSTRUMENTS.items() if (r := store.report(id))}
+    return {(id, i.name): r for id, i in INSTRUMENTS.items() if (r := saved(id))}
+
+
+def saved(id: str) -> dict | None:
+    r = store.report(id)
+    if r and not all(f in s for s in ((r.get("outlook") or {}).get("spans") or {"": {}}).values() for f in FORMULAS):
+        r["outlook"] = None      # saved before a formula was added; the next refresh fills it in
+    return r
 
 
 @app.get("/calls")
@@ -115,7 +123,7 @@ def buy_sell_calls():
 
 @app.get("/commodities/{id}")
 def commodity(id: str):
-    h, r = head(id), store.report(id)
+    h, r = head(id), saved(id)
     if not r:
         return h | {"report": None}
     bars = store.bars(id)

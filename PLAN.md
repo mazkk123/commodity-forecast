@@ -95,16 +95,22 @@ Checked on the first 900 days of 14 other coins: 80% ranges held 77% / 77% / 79%
 Prices can be shown in 22 currencies. The model works in dollars; the app converts at
 the latest rate, past prices included. Riyal and dirham use their official fixed rates.
 
-## Both formulas, 30 days and 2 months ahead (29 Dec 2026): shown, not used
-`outlook.py` draws the One-Way Formula and z -> z*z + c against the real price, with what each
-said one span ago and what it says now. 30 days is 21 market days for commodities and 2 months
-is 42. Both are scored on the same past days over five years. The One-Way Formula was right 42%
-to 59% of the time and Mandelbrot 41% to 59%, over 15 markets and both spans. The One-Way
-Formula missed by about as much as "no change"; Mandelbrot missed by more everywhere. The grey
-80% range held 79% to 89% (73% to 75% for Pump.fun, which is new). Neither touches the
-Buy/Sell/Wait verdict.
+## Three strategies, 30 days and 2 months ahead (29 Dec 2026): shown, not used
+`outlook.py` draws the One-Way Formula, the Mandelbrot match and the Julia match against the real
+price, with what each said one span ago and what it says now. 30 days is 21 market days for
+commodities and 2 months is 42. The page shows one strategy or all side by side, and every
+section on a market's page follows that choice.
 
-The Mandelbrot stop guide has a fixed stop (4 typical daily moves) and a predicted one that
+- Mandelbrot looks for a new c every day. Julia keeps one c, chosen from prices before the test
+  period, and looks for the starting point inside that c's Julia set. The choice lands on almost
+  the same c for every market (about 0.251 + 0.001i, a slow drift).
+- All are scored on the same past days over five years, 15 markets and both spans. Right about
+  direction, pooled: One-Way 49.6%, Mandelbrot 48.3%, Julia 48.2%, all three agreeing 47.8%.
+- Average miss against "no change": One-Way about equal, Julia 3% or more worse, Mandelbrot 25%
+  or more worse. The grey 80% range held 79% to 89% (73% to 75% for Pump.fun, which is new).
+- None of them touches the Buy/Sell/Wait verdict.
+
+The Mandelbrot and Julia stop guides have a fixed stop (4 typical daily moves) and a predicted one that
 follows the formula's path, less the gap that held on 9 in 10 matched days.
 
 ## Live prices
