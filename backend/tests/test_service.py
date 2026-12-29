@@ -14,7 +14,7 @@ def make(n=1900):
 
 
 def test_daily_cycle_revises_retrains_and_scores(tmp_path, monkeypatch):
-    monkeypatch.setattr(service, "walk_forward", lambda ds, **_: {"h": ds.h, "n": 100})
+    monkeypatch.setattr(service, "walk_forward", lambda ds, **_: {"h": ds.h, "n": 100, "errors": np.zeros(100)})
     monkeypatch.setattr(service.chaos, "chaos_test", lambda *a: {})
     factor = lambda t: make()
     store, bars = Store(str(tmp_path / "t.db")), make()
@@ -136,3 +136,10 @@ def test_backtest_dates_match_the_bars(tmp_path):
     dates = list(store.bars("pump").index)
     for test in r["backtest"]:
         assert dates.index(test["since"]) + test["n"] + test["h"] == 540
+
+
+def test_wider_margins_hold_more_often_and_jumpy_markets_less():
+    errors = np.random.default_rng(0).normal(0, 0.78, 5000)      # 80% fall within the range
+    calm, jumpy = service.within(errors, 0.0, 0.05), service.within(errors, 0.0, 0.20)
+    assert calm["5"] < calm["10"] <= calm["15"] and all(jumpy[m] < calm[m] for m in calm)
+    assert abs(service.within(errors, 0.0, np.log(1.1))["10"] - 0.8) < 0.03

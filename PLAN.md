@@ -95,6 +95,12 @@ Checked on the first 900 days of 14 other coins: 80% ranges held 77% / 77% / 79%
 Prices can be shown in 22 currencies. The model works in dollars; the app converts at
 the latest rate, past prices included. Riyal and dirham use their official fixed rates.
 
+## Fixed margins (29 Dec 2026)
+Each market shows the chance of ending within 5%, 10% or 15% of today's price, from how far
+its past forecasts were off, scaled to how jumpy it is now. Checked since 2017 using only
+earlier results: chances of 60-70% came true 65% of the time, 80-90% came true 83%.
+A 10% margin over 20 days held 83% of the time for commodities and 52% for coins.
+
 ## Testing back to 2017 (29 Dec 2026)
 Tests now start in 2017, or once a market has 1,700 days of history (Bitcoin and Litecoin
 2019, most other coins 2022, Solana December 2024). Over 87,932 forecasts for 14 markets the

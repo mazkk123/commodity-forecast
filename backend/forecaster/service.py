@@ -110,6 +110,7 @@ def refresh(store: Store, id: str, fetch=data.fetch, fetch_factor=data.fetch_fac
         forecasts.append(f)
         test = walk_forward(ds, learner=learner, min_rows=YOUNG_ROWS if young else MIN_ROWS,
                             max_test=max(1250, int((bars.index >= TEST_FROM).sum()) - h))
+        f["within"] = within(test.pop("errors"), mean, half)
         tests.append(with_prices(test, bars, h) | {"since": bars.index[len(bars) - h - test["n"]]})
     s = ds.signals
     events = s[s["event"] != ""]
@@ -129,6 +130,15 @@ def refresh(store: Store, id: str, fetch=data.fetch, fetch_factor=data.fetch_fac
         "backtest": tests, "chaos": None if young else chaos.chaos_test(ds.z[-2000:], *ds.embedding)}
     store.save_report(id, body)
     return body
+
+
+MARGINS = (5, 10, 15)      # percent
+
+
+def within(errors: np.ndarray, mean: float, half: float) -> dict[str, float]:
+    """Chance of ending within each margin of today's price, from how far past forecasts were off."""
+    move = mean + errors * half
+    return {str(m): float(((move >= np.log(1 - m / 100)) & (move <= np.log(1 + m / 100))).mean()) for m in MARGINS}
 
 
 def with_prices(test: dict, bars, h: int) -> dict:

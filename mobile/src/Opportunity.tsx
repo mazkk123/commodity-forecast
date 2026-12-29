@@ -29,6 +29,26 @@ function Meter({ up }: { up: number }) {
   );
 }
 
+/** Fixed margins and how likely each is to hold: a tighter margin holds less often. */
+export function Margins({ r }: { r: Report }) {
+  const t = useTheme();
+  const sizes = Object.keys(r.forecasts[0].within ?? {}).sort((a, b) => Number(a) - Number(b));
+  if (!sizes.length) return null;
+  const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
+  const chance = (c: number) => `${c >= 0.8 ? '✓ ' : ''}${c > 0.99 ? '99%+' : pct(c, 0)}`;
+  return (
+    <Card title="Choose your margin">
+      <Text style={[small, { marginBottom: 8 }]}>Chance the price ends this close to today’s price, up or down.</Text>
+      <Row head cells={['After', ...sizes.map((m) => `±${m}%`)]} />
+      {r.forecasts.map((f) => <Row key={f.h} cells={[horizonLabel(f.h), ...sizes.map((m) => chance(f.within?.[m] ?? 0))]} />)}
+      <Text style={[small, { marginTop: 8 }]}>
+        ✓ means 80% or more. A smaller margin is less likely to hold, and a shorter time is more likely to. This does not say which way the price will go.
+        {r.young ? ' This coin is new, so these chances are less reliable.' : ''}
+      </Text>
+    </Card>
+  );
+}
+
 /** Is it worth acting on, what could it do to the money, and where to get out. */
 export function Opportunity({ r }: { r: Report }) {
   const t = useTheme();

@@ -58,6 +58,7 @@ def walk_forward(ds: Dataset, refit_every: int = 21, max_test: int = 1250,
            "formula_only": score(ds.X[t, 0] * ds.scale[t], actual, h),
            "chaos_only": score(ds.X[t, FEATURES.index("analog")] * ds.scale[t], actual, h),
            "band_coverage": float((np.abs(actual - pred) <= half).mean()),
+           "errors": (actual - pred) / half,      # in units of the range's half width
            "mean_trust": float(np.mean(trust))}
     # The latest forecasts that have come due, spaced h days apart so none overlap
     last = len(pred) - 1

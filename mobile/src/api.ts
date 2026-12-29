@@ -18,7 +18,7 @@ export type Item = Head & {
     range_20d: number; chance_up: number; since: string | null; young: boolean;
   } | null;
 };
-export type Forecast = { h: number; price: number; median: number; low: number; high: number; trust: number; chance_up: number };
+export type Forecast = { h: number; price: number; median: number; low: number; high: number; trust: number; chance_up: number; within?: Record<string, number> };
 export type Call = { id: string; name: string; h: number; side: 'buy' | 'sell'; chance: number };
 export type Calls = { threshold: number; calls: Call[]; closest: Call[]; past_claims: number; past_right: number };
 export type Score = { rmse_vs_random_walk: number; direction_hit_rate: number | null; dm_p: number };

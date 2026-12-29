@@ -6,7 +6,7 @@ import { Scorecard } from './Scorecard';
 import { CurrencyButton, RateNote, useMoney } from './currency';
 import { horizonLabel, pct, signed, stateLabel, trendLabel, useTheme } from './theme';
 import { DateButton, useDates } from './dates';
-import { Opportunity } from './Opportunity';
+import { Margins, Opportunity } from './Opportunity';
 import { Trade } from './Trade';
 import { StopGuide } from './StopGuide';
 import { Card, CheckForUpdate, Foldout, Row } from './ui';
@@ -84,6 +84,7 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
           <RateNote />
 
           <Opportunity r={r} />
+          <Margins r={r} />
           <Trade id={d.id} name={d.name} r={r} />
 
           <Card title="Price and 80% forecast range">
