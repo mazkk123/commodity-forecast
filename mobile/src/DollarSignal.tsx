@@ -21,7 +21,7 @@ export function DollarSignal({ s }: { s: DollarCall }) {
         <Row cells={['Right', past ? pct(past.right, 0) : 'Too new', live.right === null ? '–' : pct(live.right, 0)]} />
         <Row cells={['Calls checked', past ? `${past.n}` : '–', `${live.n} of ${live.made}`]} />
         {!!past && <Row cells={['Always saying up', pct(past.always_up, 0), '–']} />}
-        {past?.luck != null && <Row cells={['Luck does as well', pct(past.luck, 0), '–']} />}
+        {past?.luck != null && <Row cells={['Luck does as well', past.luck < 0.01 ? 'Under 1%' : pct(past.luck, 0), '–']} />}
       </View>
       <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 8 }}>
         {live.first_due && live.n === 0 ? `A call is saved every day. The first can be checked after ${shortDay(live.first_due)}. ` : ''}
