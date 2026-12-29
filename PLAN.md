@@ -95,6 +95,19 @@ Checked on the first 900 days of 14 other coins: 80% ranges held 77% / 77% / 79%
 Prices can be shown in 22 currencies. The model works in dollars; the app converts at
 the latest rate, past prices included. Riyal and dirham use their official fixed rates.
 
+## Large traders' positions and a fitted chaos curve (29 Dec 2026): tested, not adopted
+**CFTC weekly report** (publicreporting.cftc.gov): speculators', funds' and small traders' net
+positions and their changes, used only from after publication. 13 markets since 2017 (no iron ore:
+its report stopped in 2017; coins used Bitcoin's). Direction for commodities went from 50.6% to
+51.6% at 1 day, 49.8% to 51.4% at 5 and 51.1% to 52.0% at 20, on the days the model leaned. Error
+beat the current model in 24 of 37 cases, but stayed at 1.000 to 1.002 against "no change".
+
+**Lorenz curve fitted to the price** (120 days, best of 600 starts, then run on for 20 days) on 714
+test days for six commodities. It fitted the past well (typically 76% of the wiggles around the
+trend) and got direction right 52% / 51% / 50% at 1 / 5 / 20 days, with 1.5 to 3.7 times the error
+of "no change". On a true Lorenz series it was right 95% to 100%. Continuing like the 20 most similar past
+shapes gave 48% / 49% / 54% and also a larger error than "no change".
+
 ## Chaos models trained by backpropagation (29 Dec 2026): tested, not adopted
 Three learned maps from delay vectors of recent moves (plus distance from the 60-day average
 and a 250-day Hurst exponent) to the next move: a small neural network, a quadratic equation,
