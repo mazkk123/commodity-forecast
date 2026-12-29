@@ -122,6 +122,7 @@ export function Outlook({ o, daily, answer }: { o: Data; daily: boolean; answer:
         <Row cells={['Change', ...of((k) => signed(s[k].move))]} />
         <Row cells={[`1,000 ${code}`, ...of((k) => Math.round(1000 * (1 + s[k].move)).toLocaleString('en-US'))]} />
         <Row cells={['Right before', ...of((k) => (s[k].right === null ? '–' : pct(s[k].right!, 0)))]} />
+        <Row cells={['Luck does as well', ...of((k) => (s[k].luck == null ? '–' : pct(s[k].luck!, 0)))]} />
         <Row cells={['Average miss', ...of((k) => pct(s[k].miss))]} />
       </View>
       {!one && s.agree.n > 0 && s.agree.right !== null && (
@@ -132,6 +133,7 @@ export function Outlook({ o, daily, answer }: { o: Data; daily: boolean; answer:
       <Text style={{ color: t.text, fontSize: 14, lineHeight: 20, marginTop: 8 }}>The app’s tested answer: {answer}.</Text>
       <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 4 }}>
         {s.n} tests since {day(s.since)}. A coin flip is right 50% of the time, and assuming the price stays the same missed by {pct(s.no_change)}.{' '}
+        “Luck does as well” moves the same calls to random other dates and counts how often they are right at least as often. Under 5% would suggest real skill, though with this many markets a few get there by chance.{' '}
         {better.length ? `${better.join(' and ')} did slightly better than that, which can be luck.`
           : one ? `${NAMES[shown]} did not clearly do better than that, so do not rely on it.` : 'None of them clearly did better than that, so do not rely on them.'}
       </Text>

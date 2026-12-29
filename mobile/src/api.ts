@@ -33,7 +33,7 @@ export type Backtest = {
 };
 export type Rates = { date: string | null; rates: Record<string, number>; names: Record<string, string> };
 export type Point = { date: string; close: number };
-type Said = { state: number; move: number; right: number | null; miss: number; runs: number[];
+type Said = { state: number; move: number; right: number | null; luck?: number | null; miss: number; runs: number[];
   recent: { date: string; forecast: number; actual: number; right: boolean | null }[] };
 type Curve = Said & { before: number[]; path: number[]; stops: Stops };
 export type Stops = {

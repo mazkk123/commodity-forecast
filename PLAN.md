@@ -113,6 +113,23 @@ section on a market's page follows that choice.
 The Mandelbrot and Julia stop guides have a fixed stop (4 typical daily moves) and a predicted one that
 follows the formula's path, less the gap that held on 9 in 10 matched days.
 
+## Chaos-in-finance paper and noise tests (29 Dec 2026)
+Klioutchnikov, Sigova & Beizerov, *Chaos Theory in Finance* (2017) is a discussion with no formula,
+data or test. It concludes that accurate prediction is not possible, and that low-dimensional chaos
+has little support in markets. Its references suggest four ideas, tested on 15 markets since 2017
+(2020 or later for newer coins), each using only the past. Only search summaries of the references were read.
+
+| Idea | Result |
+|---|---|
+| Clean the noise: trust each formula only as far as its finished forecasts earned, then average | Trust fell to 0-4%. Error 1.001 to 1.002 against "no change" (Mandelbrot had been 1.62), so harmless but no edge. Not adopted |
+| Hurst exponent (Peters): follow the 60-day trend when prices persist, reverse it when not | Right 51.5% / 51.7%; under 50% in 2020-22; error equal to "no change". One lucky-looking result among many tried. Not adopted |
+| Multifractal volatility (Mandelbrot; Calvet & Fisher) for the range | Range score 1.4% better at 30 days, none at 2 months. Not adopted |
+| The app's own range model, so far used only up to 20 days, for the 30-day and 2-month range | Score 1.7% better in 13 and 11 of 14 markets. **Adopted**: ranges about 10% narrower today, held as often as before |
+
+**Noise test (adopted, shown as "Luck does as well").** Each strategy's calls are slid to every other
+start date, which keeps their rhythm and breaks their timing. Over 15 markets, 2 spans and 3
+strategies none of the 90 tests came under 5% (about 4 would by chance); the median was 64%.
+
 ## Live prices
 The page checks for new prices and newly published forecasts every 5 minutes. Coins come straight
 from Kraken's public price service. Copper, gold and silver come from a file on the `live` branch,

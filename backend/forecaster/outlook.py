@@ -35,8 +35,19 @@ def record(said: np.ndarray, side: np.ndarray, real: np.ndarray) -> dict:
             "miss": float(np.abs(np.expm1(said) - np.expm1(real)).mean())}
 
 
-def report(bars: pd.DataFrame, state: np.ndarray, daily: bool) -> dict | None:
-    """state: the One-Way Formula's trend for each bar."""
+def luck(side: np.ndarray, real: np.ndarray, gap: int) -> float | None:
+    """Noise test: how often the same calls, slid to other dates, do at least as well.
+    Sliding keeps their own rhythm and breaks only the timing. Small means real skill."""
+    if not side.any() or len(side) <= 2 * gap:
+        return None
+    hits = np.array([(np.sign(s) == np.sign(real))[s != 0].mean()
+                     for s in (np.roll(side, k) for k in [0, *range(gap, len(side) - gap + 1)])])
+    return float((hits >= hits[0]).mean())
+
+
+def report(bars: pd.DataFrame, state: np.ndarray, daily: bool, livelier: np.ndarray | None = None) -> dict | None:
+    """state: the One-Way Formula's trend for each bar. livelier: the range model's view of
+    how much livelier the coming weeks will be than the last month; it sets the range only."""
     x = np.log(bars["close"].to_numpy(float))
     price, last, vol = np.exp(x), len(x) - 1, ewma_vol(x)
     spans = dict(DAILY if daily else WEEKDAYS)
@@ -59,14 +70,16 @@ def report(bars: pd.DataFrame, state: np.ndarray, daily: bool) -> dict | None:
         oneway = beta(state, y, h) * state * scale          # expected log move, known on the day
         due = np.array([t for t in tested if t + h <= last])
         real = x[due + h] - x[due]
-        size = np.abs(x[h:] - x[:-h]) / scale[:-h]
-        half = half_width(size, last, h) * scale[-1]
+        band = scale if livelier is None else scale * livelier
+        size = np.abs(x[h:] - x[:-h]) / band[:-h]
+        half = half_width(size, last, h) * band[-1]
         ranged = [t for t in due if t - h - 60 >= LEAST]
         then = last - h                                     # what each said one span ago
         sides = {"oneway": state[due]}
 
         def scored(said: np.ndarray, side: np.ndarray, up: dict) -> dict:
             return record(said, side, real) | {
+                "luck": luck(side, real, -(-h // step)),
                 "runs": [m.follow(price, up, begin, begin + k, h) for k in range(0, h, step)],
                 "recent": [{"date": bars.index[t + h], "forecast": float(price[t] * np.exp(f)), "actual": float(price[t + h]),
                             "right": bool(np.sign(s) == np.sign(r)) if s else None}
@@ -76,7 +89,7 @@ def report(bars: pd.DataFrame, state: np.ndarray, daily: bool) -> dict | None:
         span = {
             "h": h, "end": end.strftime("%Y-%m-%d"), "since": bars.index[begin], "n": len(due),
             "low": float(price[-1] * np.exp(-half)), "high": float(price[-1] * np.exp(half)),
-            "held": float(np.mean([abs(x[t + h] - x[t]) <= half_width(size, t, h) * scale[t] for t in ranged])) if ranged else None,
+            "held": float(np.mean([abs(x[t + h] - x[t]) <= half_width(size, t, h) * band[t] for t in ranged])) if ranged else None,
             "no_change": float(np.abs(np.expm1(real)).mean()), "hold": float(1000 * price[-1] / price[begin] * (1 - m.FEE) ** 2),
             "oneway": scored(oneway[due], state[due], {t: bool(state[t] > 0) for t in tested}) | {
                 "state": int(state[-1]), "move": float(np.expm1(oneway[-1])), "before": float(price[then] * np.exp(oneway[then]))}}

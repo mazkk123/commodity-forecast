@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 import pandas as pd
 
 from forecaster import julia, mandelbrot as m, outlook
@@ -84,3 +85,19 @@ def test_stop_limits_the_loss_and_a_gap_fills_at_the_close():
     gone = np.r_[day[:3], np.full(AHEAD - 3, 80.0)]
     assert abs(m.trade(gone, gone, gone, 100, 1, stop) + 0.20) < 1e-12
     assert m.trade(day, low, day, 100, 1, None) == 0
+
+
+def test_luck_is_small_only_for_calls_with_real_timing():
+    rng = np.random.default_rng(3)
+    real = rng.normal(size=300)
+    assert outlook.luck(np.sign(real), real, 6) < 0.01
+    assert np.mean([outlook.luck(rng.choice([-1, 1], 300), real, 6) for _ in range(200)]) > 0.4
+    assert outlook.luck(np.zeros(300), real, 6) is None and outlook.luck(np.ones(10), real[:10], 6) is None
+
+
+def test_livelier_weeks_ahead_widen_only_the_range():
+    x = np.cumsum(np.random.default_rng(1).normal(0, 0.01, 600)) + 4
+    calm, wild = np.ones(600), np.r_[np.ones(599), 2.0]
+    a, b = (outlook.report(bars(x), np.ones(600), False, f)["spans"]["two"] for f in (calm, wild))
+    assert np.log(b["high"] / b["low"]) == pytest.approx(2 * np.log(a["high"] / a["low"]))
+    assert a["julia"]["move"] == b["julia"]["move"] and a["held"] == b["held"]
