@@ -188,6 +188,16 @@ It has no part in Buy/Sell/Wait.
 - **Product launches: not tested.** No list of past launch dates.
 - **EA** left the stock market on 4 August 2026. Tencent and Nintendo use their US dollar shares.
 
+## 57 markets and a layout like an exchange (29 Dec 2026)
+- **List:** one row per market (name, symbol, what the strategies say, 30-day line, price, coloured change), grouped by sector, with
+  sorting, a saved list, symbol search and a strip of indexes. From 1,000 points wide the list and the open market sit side by side.
+- **Market page:** four tabs (Overview, Forecast, Stop-loss, Past results). Overview has a price chart from a week to five years and key figures.
+- **27 more US-listed shares.** The results-day widths, fixed before these were looked at, improved the range score for 15 to 19 of
+  the 25 with a filing list, and the 20-day range held 80% of the time on spans with results in them (72% before). Exxon is left out: its
+  results stopped appearing in its list in May 2026. Of filings within 45 days, the last now counts as the results (Tesla files deliveries first).
+- **Publishing** trains markets in parallel, and each market is its own file, loaded when opened. Workers are new processes given the
+  already fitted range model.
+
 ## Live prices
 The page checks for new prices and newly published forecasts every 5 minutes. Coins come straight
 from Kraken's public price service. Copper, gold and silver come from a file on the `live` branch,

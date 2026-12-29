@@ -8,19 +8,21 @@ from forecaster.store import Store
 
 
 def test_reaction_day_and_extra_filings():
-    # 21:05 UTC in January is after the open; 11:30 is before it; the third comes too soon after the second
-    assert results.days(["2026-01-28T21:05:00", "2025-10-14T10:30:00", "2025-10-30T21:00:00"]) == ["2025-10-14", "2026-01-29"]
+    # 21:05 UTC in January is after the open; 11:30 is before it. Early sales figures give way to the results
+    sent = ["2026-01-28T21:05:00", "2025-10-02T13:00:00", "2025-10-30T10:30:00"]
+    assert results.days(sent) == ["2025-10-30", "2026-01-29"]
+    # this year's early filing alone is not the results yet
+    assert results.days([*sent, "2026-10-01T13:00:00"]) == ["2025-10-30", "2026-01-29"]
 
 
 def test_next_results_are_guessed_from_the_past_only():
     past = ["2025-01-30", "2025-05-01", "2025-07-31", "2025-10-30", "2026-01-29"]
     days = pd.Index(["2025-10-29", "2025-10-30", "2026-01-28", "2026-01-29", "2026-01-30"])
     got = results.expected(days, past)
-    assert np.isinf(got[0])                              # three sets of results so far: no guess yet
-    np.testing.assert_array_equal(got[1:], [91, 1, 91, 90])      # guesses: 29 January, then 30 April
+    np.testing.assert_array_equal(got, [92, 91, 1, 91, 90])      # guesses: 29 January, then 30 April
     np.testing.assert_array_equal(got[:3], results.expected(days, past[:4])[:3])     # later results change nothing earlier
-    late = results.expected(pd.Index(["2026-02-05", "2026-03-20"]), past[:4])        # overdue, then given up
-    assert late[0] == 1 and np.isinf(late[1])
+    late = results.expected(pd.Index(["2026-02-05", "2026-03-20"]), past[:4])        # overdue, then on to 30 April
+    assert late[0] == 1 and late[1] == 41
 
 
 def test_range_widens_only_when_results_are_due():

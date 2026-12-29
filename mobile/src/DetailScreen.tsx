@@ -4,12 +4,14 @@ import { isHostedPage, load, requestRefresh, type Detail } from './api';
 import { Chart } from './Chart';
 import { Scorecard } from './Scorecard';
 import { RateNote, useMoney } from './currency';
-import { horizonLabel, pct, signed, stateLabel, trendLabel, useTheme } from './theme';
+import { horizonLabel, onTrend, pct, signed, stateLabel, trendColor, trendLabel, useTheme } from './theme';
 import { useDates } from './dates';
 import { RefreshLine, useLatest, useLive } from './live';
 import { Settings } from './Settings';
 import { Margins, Opportunity } from './Opportunity';
-import { FormulaSwitch, NAMES, useFormula } from './formula';
+import { FormulaSwitch, NAMES, SpanSwitch, useFormula } from './formula';
+import { KeyFigures, PriceChart } from './PriceChart';
+import { Star } from './favourites';
 import { Finished, StopTable, Thousand } from './Results';
 import { DollarSignal } from './DollarSignal';
 import { ResultsDay } from './ResultsDay';
@@ -27,13 +29,16 @@ const PATTERNS: Record<string, string> = {
   TOB: 'Low retest', TOT: 'Top retest', BR: 'Low turned', TR: 'Top turned',
 };
 
-export function DetailScreen({ id, onBack }: { id: string; onBack: () => void }) {
+const TABS = ['Overview', 'Forecast', 'Stop-loss', 'Past results'] as const;
+
+export function DetailScreen({ id, onBack }: { id: string; onBack: (() => void) | null }) {
   const t = useTheme();
   const { money, unit } = useMoney();
   const { day, moment } = useDates();
   const [d, setD] = useState<Detail | null>(null);
   const [notice, setNotice] = useState('');
   const [pulling, setPulling] = useState(false);
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Overview');
 
   const reload = useCallback(async () => {
     try {
@@ -77,10 +82,14 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' }}
       refreshControl={<RefreshControl refreshing={pulling} onRefresh={pull} />}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <Pressable onPress={onBack} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Text style={{ color: t.series, fontSize: 16 }}>‹ All markets</Text>
-        </Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        {onBack && (
+          <Pressable onPress={onBack} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={{ color: t.series, fontSize: 16 }}>‹ Markets</Text>
+          </Pressable>
+        )}
+        <View style={{ flex: 1 }} />
+        {d && <Star id={d.id} name={d.name} />}
         <Settings label="Settings" title="Settings" />
       </View>
       {!!notice && <Text style={[small, { marginBottom: 12 }]}>{notice}</Text>}
@@ -88,121 +97,158 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
       {d && !r && <Text style={body}>{d.refreshing ? 'Fetching prices and training…' : 'No forecast yet.'}</Text>}
       {d && r && (
         <>
-          <Text accessibilityRole="header" style={{ color: t.text, fontSize: 22, fontWeight: '700' }}>{d.name}</Text>
-          <Text style={{ color: t.text, fontSize: 34, fontWeight: '600', marginTop: 4 }}>
-            {money(seen!.price)} <Text style={{ fontSize: 15, color: t.muted, fontWeight: '400' }}>{unit(d.unit)}  {signed(seen!.change)}</Text>
+          <Text accessibilityRole="header" style={{ color: t.text, fontSize: 22, fontWeight: '700' }}>
+            {d.name} <Text style={{ color: t.muted, fontSize: 15, fontWeight: '400' }}>{d.symbol}</Text>
           </Text>
-          <Text style={[small, { marginBottom: 12 }]}>
-            {d.note}. {seen!.time ? `Latest price at ${moment(seen!.time)}. Last close ${money(r.price)} on ${day(r.origin)}.` : `Close of ${day(r.origin)}.`}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 10, marginTop: 2 }}>
+            <Text style={{ color: t.text, fontSize: 34, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{money(seen!.price)}</Text>
+            <Text style={{ color: t.muted, fontSize: 14 }}>{unit(d.unit)}</Text>
+            <View style={{ borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: trendColor(t, Math.sign(seen!.change)) }}>
+              <Text style={{ color: onTrend(t), fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{signed(seen!.change)}</Text>
+            </View>
+          </View>
+          <Text style={[small, { marginTop: 2 }]}>{seen!.time ? `Price at ${moment(seen!.time)}, against the last close` : `Close of ${day(r.origin)}, against the day before`}</Text>
 
           <RateNote />
 
-          <FormulaSwitch />
-          {r.outlook ? <Outlook o={r.outlook} daily={d.kind === 'crypto'} answer={r.young ? 'Wait. This market is too new to judge' : `${verdict(best!.chance_up)}, with a ${pct(best!.chance_up, 0)} chance of rising`} />
-            : <Text style={[body, { marginBottom: 12 }]}>There is no 30-day forecast here yet: too little price history, or the last update failed.</Text>}
-          {shown === 'oneway' ? !!r.plan && <StopGuide plan={r.plan} monthlyRoll={d.monthly_roll} />
-            : !r.outlook ? null : shown === 'all' ? <StopTable r={r} o={r.outlook} />
-              : <PathStops name={NAMES[shown]} s={r.outlook.spans[span][shown].stops} days={r.outlook.spans[span].h} />}
-          <Trade id={d.id} name={d.name} r={r} />
-          {!!r.dollar && <DollarSignal s={r.dollar} />}
-          {!!r.results?.next && <ResultsDay s={r.results} next={r.results.next} />}
-          {!!r.outlook && <Foldout title="Forecast vs actual"><Finished o={r.outlook} /></Foldout>}
-          {!!r.outlook && <Foldout title="What $1,000 became"><Thousand o={r.outlook} /></Foldout>}
-          {(shown === 'mandelbrot' || shown === 'julia') && !!r.outlook && <Foldout title="How it works"><HowItWorks o={r.outlook} which={shown} /></Foldout>}
-          {shown === 'oneway' && <Foldout title="Signals">
-          <Card title="One-Way Formula signal">
-            <Text style={{ color: t.text, fontSize: 20, fontWeight: '600' }}>Main trend: {trendLabel(r.signal.state)}</Text>
-            {r.signal.level !== null && (
-              <Text style={body}>Last signal at {money(r.signal.level)}</Text>
-            )}
-            {!!r.signal.prelim && (
-              <Text style={body}>Early warning: the trend may be turning {r.signal.prelim > 0 ? 'up' : 'down'}, not confirmed yet.</Text>
-            )}
-            <View style={{ marginTop: 8 }}>
-              <Row head cells={['Date', 'Signal', 'Type', 'Pattern']} />
-              {r.signal.events.map((e) => (
-                <Row key={e.date} cells={[day(e.date), stateLabel(e.state), e.event, PATTERNS[e.setup] ?? '–']} />
-              ))}
-            </View>
-          </Card>
-          </Foldout>}
-          {shown === 'all' && <Foldout title="The app’s tested model">
-          <Opportunity r={r} />
-          <Foldout title="Price range, next 20 days">
-          <Card title="Price and 80% forecast range">
-            <Chart history={r.history} forecasts={r.forecasts} />
-            {d.monthly_roll && (
-              <Text style={[small, { marginTop: 8 }]}>
-                Range is for the current contract. The charted price can jump at month end, when the feed moves to the next one.
-              </Text>
-            )}
-            <View style={{ marginTop: 12 }}>
-              <Row head cells={[d.note.includes('every day') ? 'Days ahead' : 'Trading days', 'Low', 'High', 'Chance of rising']} />
-              {r.forecasts.map((f) => (
-                <Row key={f.h} cells={[horizonLabel(f.h), money(f.low), money(f.high), r.young ? 'Too new' : pct(f.chance_up, 0)]} />
-              ))}
-            </View>
-            <Text style={[small, { marginTop: 8 }]}>50% is a coin flip. The app calls a buy at 70% or more and a sell at 30% or less.</Text>
-          </Card>
-          </Foldout>
-          <Foldout title="Choose your margin"><Margins r={r} /></Foldout>
+          <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: t.line, marginTop: 10, marginBottom: 14 }}>
+            {TABS.map((x) => (
+              <Pressable key={x} onPress={() => setTab(x)} accessibilityRole="tab" accessibilityState={{ selected: x === tab }}
+                style={{ flexGrow: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: x === tab ? t.text : 'transparent' }}>
+                <Text style={{ color: x === tab ? t.text : t.muted, fontSize: 15, fontWeight: x === tab ? '600' : '400' }}>{x}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {tab !== 'Overview' && <FormulaSwitch />}
+          {(tab === 'Stop-loss' || tab === 'Past results') && !(tab === 'Stop-loss' && shown === 'oneway') && <SpanSwitch />}
 
-          <Foldout title="Model forecasts vs actual"><Scorecard tests={r.backtest} /></Foldout>
-
-          <Foldout title="Tests and details">
-          <Card title="Can you rely on the direction?">
-            <Text style={body}>
-              {r.young ? 'This market is too new to test a direction on, so only its range is forecast.' : anyEdge
-                ? 'At one or more horizons the model beat “tomorrow equals today” by more than luck would explain in past testing.'
-                : 'Not yet. In past testing the model did not reliably beat “tomorrow equals today”. Rely on the range, not the direction.'}
-            </Text>
-            <View style={{ marginTop: 8 }}>
-              <Row head cells={['Horizon', 'Error vs no-change', 'In range', 'Proven']} />
-              {r.backtest.map((b) => (
-                <Row key={b.h} cells={[horizonLabel(b.h), signed(b.hybrid.rmse_vs_random_walk - 1),
-                  pct(b.band_coverage, 0), b.beats_random_walk ? '✓ Yes' : '✕ No']} />
-              ))}
-            </View>
-            <Text style={[small, { marginTop: 8 }]}>Below zero is better than no-change. “In range” should be near 80%.</Text>
-          </Card>
-
-          {r.factors.length > 0 && <Card title="Outside influences">
-            <Text style={small}>The model also learns from these, using only values from before the day it forecasts from.</Text>
-            <View style={{ marginTop: 8 }}>
-              <View style={{ flexDirection: 'row', paddingVertical: 7 }}>
-                <Text style={{ flex: 2, fontSize: 12, color: t.muted }}>Influence</Text>
-                <Text style={{ flex: 1, fontSize: 12, color: t.muted, textAlign: 'right' }}>1 day</Text>
-                <Text style={{ flex: 1, fontSize: 12, color: t.muted, textAlign: 'right' }}>20 days</Text>
-              </View>
-              {(r.factors ?? []).map((x) => (
-                <View key={x.name} style={{ flexDirection: 'row', paddingVertical: 7, borderTopWidth: 1, borderTopColor: t.line }}>
-                  <Text style={{ flex: 2, fontSize: 14, color: t.text }}>{x.name}</Text>
-                  <Text style={{ flex: 1, fontSize: 14, color: t.text, textAlign: 'right' }}>{signed(x.change_1d)}</Text>
-                  <Text style={{ flex: 1, fontSize: 14, color: t.text, textAlign: 'right' }}>{signed(x.change_20d)}</Text>
-                </View>
-              ))}
-            </View>
-          </Card>}
-
-          {r.chaos && <Card title="Chaos check">
-            <Text style={body}>
-              {r.chaos.nonlinear_structure && r.chaos.horizon_days
-                ? `Found repeatable non-random structure. It fades after about ${r.chaos.horizon_days.toFixed(1)} days.`
-                : 'No chaotic structure that can be told apart from random noise.'}
-            </Text>
-            <Text style={small}>Surrogate test p = {r.chaos.p_value.toFixed(2)}; Lyapunov exponent {r.chaos.lyapunov.toFixed(2)} per day</Text>
-          </Card>}
-          {r.track_record.length > 0 && (
-            <Card title="Live track record">
-              <Row head cells={['Horizon', 'Forecasts', 'In range', 'Avg miss', 'No-change miss']} />
-              {r.track_record.map((x) => (
-                <Row key={x.h} cells={[horizonLabel(x.h), String(x.n), pct(x.in_band, 0), money(x.mae), money(x.random_walk_mae)]} />
-              ))}
-            </Card>
+          {tab === 'Overview' && (
+            <>
+              <PriceChart r={r} now={seen!} />
+              <Opportunity r={r} />
+              <Trade id={d.id} name={d.name} r={r} />
+              <KeyFigures r={r} price={seen!.price} />
+              {!!r.dollar && <DollarSignal s={r.dollar} />}
+              {!!r.results?.next && <ResultsDay s={r.results} next={r.results.next} />}
+              <Text style={[small, { marginBottom: 12 }]}>{d.note}.</Text>
+            </>
           )}
-          </Foldout>
-          </Foldout>}
+
+          {tab === 'Forecast' && (
+            <>
+              {r.outlook ? <Outlook o={r.outlook} daily={d.kind === 'crypto'} answer={r.young ? 'Wait. This market is too new to judge' : `${verdict(best!.chance_up)}, with a ${pct(best!.chance_up, 0)} chance of rising`} />
+                : <Text style={[body, { marginBottom: 12 }]}>There is no 30-day forecast here yet: too little price history, or the last update failed.</Text>}
+              {(shown === 'mandelbrot' || shown === 'julia') && !!r.outlook && <Foldout title="How it works"><HowItWorks o={r.outlook} which={shown} /></Foldout>}
+              {shown === 'oneway' && <Foldout title="Signals">
+              <Card title="One-Way Formula signal">
+                <Text style={{ color: t.text, fontSize: 20, fontWeight: '600' }}>Main trend: {trendLabel(r.signal.state)}</Text>
+                {r.signal.level !== null && (
+                  <Text style={body}>Last signal at {money(r.signal.level)}</Text>
+                )}
+                {!!r.signal.prelim && (
+                  <Text style={body}>Early warning: the trend may be turning {r.signal.prelim > 0 ? 'up' : 'down'}, not confirmed yet.</Text>
+                )}
+                <View style={{ marginTop: 8 }}>
+                  <Row head cells={['Date', 'Signal', 'Type', 'Pattern']} />
+                  {r.signal.events.map((e) => (
+                    <Row key={e.date} cells={[day(e.date), stateLabel(e.state), e.event, PATTERNS[e.setup] ?? '–']} />
+                  ))}
+                </View>
+              </Card>
+              </Foldout>}
+            </>
+          )}
+
+          {tab === 'Stop-loss' && (
+            <>
+              {shown === 'oneway' ? !!r.plan && <StopGuide plan={r.plan} monthlyRoll={d.monthly_roll} />
+                : !r.outlook ? null : shown === 'all' ? <StopTable r={r} o={r.outlook} />
+                  : <PathStops name={NAMES[shown]} s={r.outlook.spans[span][shown].stops} days={r.outlook.spans[span].h} />}
+              {!(shown === 'oneway' ? r.plan : r.outlook) && <Text style={[body, { marginBottom: 12 }]}>There is no stop-loss guide here yet: too little price history.</Text>}
+            </>
+          )}
+
+          {tab === 'Past results' && (
+            <>
+              {!!r.outlook && <Finished o={r.outlook} />}
+              {!!r.outlook && <Thousand o={r.outlook} />}
+              <Text accessibilityRole="header" style={{ color: t.text, fontSize: 16, fontWeight: '700', marginTop: 4 }}>The app’s own model</Text>
+              <Text style={[small, { marginBottom: 10 }]}>This one decides Buy, Sell or Wait. It does not change with the strategy above.</Text>
+                        <Foldout title="Price range, next 20 days">
+              <Card title="Price and 80% forecast range">
+                <Chart history={r.history} forecasts={r.forecasts} />
+                {d.monthly_roll && (
+                  <Text style={[small, { marginTop: 8 }]}>
+                    Range is for the current contract. The charted price can jump at month end, when the feed moves to the next one.
+                  </Text>
+                )}
+                <View style={{ marginTop: 12 }}>
+                  <Row head cells={[d.note.includes('every day') ? 'Days ahead' : 'Trading days', 'Low', 'High', 'Chance of rising']} />
+                  {r.forecasts.map((f) => (
+                    <Row key={f.h} cells={[horizonLabel(f.h), money(f.low), money(f.high), r.young ? 'Too new' : pct(f.chance_up, 0)]} />
+                  ))}
+                </View>
+                <Text style={[small, { marginTop: 8 }]}>50% is a coin flip. The app calls a buy at 70% or more and a sell at 30% or less.</Text>
+              </Card>
+              </Foldout>
+              <Foldout title="Choose your margin"><Margins r={r} /></Foldout>
+
+              <Foldout title="Model forecasts vs actual"><Scorecard tests={r.backtest} /></Foldout>
+
+              <Foldout title="Tests and details">
+              <Card title="Can you rely on the direction?">
+                <Text style={body}>
+                  {r.young ? 'This market is too new to test a direction on, so only its range is forecast.' : anyEdge
+                    ? 'At one or more horizons the model beat “tomorrow equals today” by more than luck would explain in past testing.'
+                    : 'Not yet. In past testing the model did not reliably beat “tomorrow equals today”. Rely on the range, not the direction.'}
+                </Text>
+                <View style={{ marginTop: 8 }}>
+                  <Row head cells={['Horizon', 'Error vs no-change', 'In range', 'Proven']} />
+                  {r.backtest.map((b) => (
+                    <Row key={b.h} cells={[horizonLabel(b.h), signed(b.hybrid.rmse_vs_random_walk - 1),
+                      pct(b.band_coverage, 0), b.beats_random_walk ? '✓ Yes' : '✕ No']} />
+                  ))}
+                </View>
+                <Text style={[small, { marginTop: 8 }]}>Below zero is better than no-change. “In range” should be near 80%.</Text>
+              </Card>
+
+              {r.factors.length > 0 && <Card title="Outside influences">
+                <Text style={small}>The model also learns from these, using only values from before the day it forecasts from.</Text>
+                <View style={{ marginTop: 8 }}>
+                  <View style={{ flexDirection: 'row', paddingVertical: 7 }}>
+                    <Text style={{ flex: 2, fontSize: 12, color: t.muted }}>Influence</Text>
+                    <Text style={{ flex: 1, fontSize: 12, color: t.muted, textAlign: 'right' }}>1 day</Text>
+                    <Text style={{ flex: 1, fontSize: 12, color: t.muted, textAlign: 'right' }}>20 days</Text>
+                  </View>
+                  {(r.factors ?? []).map((x) => (
+                    <View key={x.name} style={{ flexDirection: 'row', paddingVertical: 7, borderTopWidth: 1, borderTopColor: t.line }}>
+                      <Text style={{ flex: 2, fontSize: 14, color: t.text }}>{x.name}</Text>
+                      <Text style={{ flex: 1, fontSize: 14, color: t.text, textAlign: 'right' }}>{signed(x.change_1d)}</Text>
+                      <Text style={{ flex: 1, fontSize: 14, color: t.text, textAlign: 'right' }}>{signed(x.change_20d)}</Text>
+                    </View>
+                  ))}
+                </View>
+              </Card>}
+
+              {r.chaos && <Card title="Chaos check">
+                <Text style={body}>
+                  {r.chaos.nonlinear_structure && r.chaos.horizon_days
+                    ? `Found repeatable non-random structure. It fades after about ${r.chaos.horizon_days.toFixed(1)} days.`
+                    : 'No chaotic structure that can be told apart from random noise.'}
+                </Text>
+                <Text style={small}>Surrogate test p = {r.chaos.p_value.toFixed(2)}; Lyapunov exponent {r.chaos.lyapunov.toFixed(2)} per day</Text>
+              </Card>}
+              {r.track_record.length > 0 && (
+                <Card title="Live track record">
+                  <Row head cells={['Horizon', 'Forecasts', 'In range', 'Avg miss', 'No-change miss']} />
+                  {r.track_record.map((x) => (
+                    <Row key={x.h} cells={[horizonLabel(x.h), String(x.n), pct(x.in_band, 0), money(x.mae), money(x.random_walk_mae)]} />
+                  ))}
+                </Card>
+              )}
+              </Foldout>
+            </>
+          )}
 
           {isHostedPage ? <RefreshLine /> : (
             <Pressable onPress={retrain} disabled={d.refreshing} accessibilityRole="button"

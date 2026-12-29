@@ -23,6 +23,16 @@ class Instrument:
     note: str
     monthly_roll: bool = False  # feed switches to the next contract each month
     factors: tuple = ()         # outside influences: keys of FACTORS
+    group: str = ""             # heading in the list; shares only, the others follow from their id
+
+    @property
+    def heading(self) -> str:
+        return self.group or ("Coins" if self.kind == "crypto" else "Oil" if self.source == "csv" else "Metals")
+
+    @property
+    def ticker(self) -> str:
+        """Short code people know it by: NVDA, BTC, TIO."""
+        return self.id.upper() if self.source == "csv" else "PUMP" if self.id == "pump" else self.ref.replace("-USD", "").replace("=F", "")
 
     @property
     def kind(self) -> str:
@@ -44,6 +54,30 @@ _OIL = ("XLE", "DX-Y.NYB", "^GSPC", "^VIX", "HG=F")
 _CRYPTO = ("^IXIC", "DX-Y.NYB", "^VIX", "GC=F")
 _STOCKS = ("^GSPC", "^IXIC", "^VIX", "^TNX", "DX-Y.NYB")
 _ALTS = ("BTC-USD", "ETH-USD", *_CRYPTO)
+_NASDAQ, _NYSE = "Nasdaq", "New York Stock Exchange"
+_SHARES = [
+    ("Technology", _NASDAQ, [
+        ("microsoft", "Microsoft", "MSFT"), ("apple", "Apple", "AAPL"), ("google", "Google (Alphabet)", "GOOGL"), ("amazon", "Amazon", "AMZN"),
+        ("meta", "Meta", "META"), ("netflix", "Netflix", "NFLX"), ("adobe", "Adobe", "ADBE"), ("palantir", "Palantir", "PLTR")]),
+    ("Technology", _NYSE, [("oracle", "Oracle", "ORCL"), ("salesforce", "Salesforce", "CRM")]),
+    ("Chips", _NASDAQ, [("nvidia", "Nvidia", "NVDA"), ("amd", "AMD", "AMD"), ("intel", "Intel", "INTC"), ("broadcom", "Broadcom", "AVGO"), ("arm", "Arm", "ARM")]),
+    ("Chips", _NYSE, [("tsmc", "TSMC", "TSM")]),
+    # Tencent and Nintendo: their dollar shares, sold directly between US brokers, so every price here is in dollars
+    ("Games", "US over-the-counter", [("tencent", "Tencent", "TCEHY"), ("nintendo", "Nintendo", "NTDOY")]),
+    ("Games", _NASDAQ, [("take-two", "Take-Two", "TTWO"), ("netease", "NetEase", "NTES")]),
+    ("Games", _NYSE, [("roblox", "Roblox", "RBLX")]),
+    ("Banks and payments", _NYSE, [
+        ("jpmorgan", "JPMorgan Chase", "JPM"), ("bank-of-america", "Bank of America", "BAC"), ("goldman-sachs", "Goldman Sachs", "GS"),
+        ("berkshire", "Berkshire Hathaway", "BRK-B"), ("visa", "Visa", "V"), ("mastercard", "Mastercard", "MA")]),
+    ("Health", _NYSE, [("eli-lilly", "Eli Lilly", "LLY"), ("johnson-johnson", "Johnson & Johnson", "JNJ"), ("pfizer", "Pfizer", "PFE"), ("unitedhealth", "UnitedHealth", "UNH")]),
+    ("Health", _NASDAQ, [("moderna", "Moderna", "MRNA")]),
+    ("Shops and brands", _NASDAQ, [("costco", "Costco", "COST")]),
+    ("Shops and brands", _NYSE, [("walmart", "Walmart", "WMT"), ("coca-cola", "Coca-Cola", "KO"), ("mcdonalds", "McDonald’s", "MCD"), ("nike", "Nike", "NKE"), ("disney", "Disney", "DIS")]),
+    ("Cars, planes and energy", _NASDAQ, [("tesla", "Tesla", "TSLA")]),
+    ("Cars, planes and energy", _NYSE, [("boeing", "Boeing", "BA"), ("exxon", "ExxonMobil", "XOM"), ("chevron", "Chevron", "CVX")]),
+]
+# The strip at the top of the list: how the wider market is doing. All are factors, so already stored.
+INDEXES = {"sp500": ("S&P 500", "^GSPC"), "nasdaq": ("Nasdaq", "^IXIC"), "vix": ("Fear index (VIX)", "^VIX"), "dollar": ("US dollar", "DX-Y.NYB")}
 INSTRUMENTS = {i.id: i for i in [
     Instrument("iron-ore", "Iron ore 62% Fe", "USD/t", "yahoo", "TIO=F", "CME futures, CFR China", monthly_roll=True,
                factors=("VALE", "BHP", "SLX", "FXI", "HG=F", "DX-Y.NYB")),
@@ -63,17 +97,8 @@ INSTRUMENTS = {i.id: i for i in [
     Instrument("pump", "Pump.fun (PUMP)", "USD", "yahoo", "PUMP36507-USD", _DAILY),
     Instrument("litecoin", "Litecoin", "USD", "yahoo", "LTC-USD", _DAILY, factors=_ALTS),
     # Yahoo's closes are adjusted for splits but not for dividends
-    *(Instrument(id, name, "USD", "yahoo", t, f"{t} shares, {market}, without dividends", factors=_STOCKS) for id, name, t, market in [
-        ("microsoft", "Microsoft", "MSFT", "Nasdaq"), ("amazon", "Amazon", "AMZN", "Nasdaq"), ("apple", "Apple", "AAPL", "Nasdaq"),
-        ("nvidia", "Nvidia", "NVDA", "Nasdaq"), ("oracle", "Oracle", "ORCL", "New York Stock Exchange"),
-        ("meta", "Meta", "META", "Nasdaq"),
-        ("moderna", "Moderna", "MRNA", "Nasdaq"), ("jpmorgan", "JPMorgan Chase", "JPM", "New York Stock Exchange"),
-        ("arm", "Arm", "ARM", "Nasdaq"),
-        ("google", "Google (Alphabet)", "GOOGL", "Nasdaq"),
-        # Tencent and Nintendo: their dollar shares, sold directly between US brokers, so every price here is in dollars
-        ("tencent", "Tencent", "TCEHY", "US over-the-counter"), ("nintendo", "Nintendo", "NTDOY", "US over-the-counter"),
-        ("take-two", "Take-Two", "TTWO", "Nasdaq"), ("roblox", "Roblox", "RBLX", "New York Stock Exchange"),
-        ("netease", "NetEase", "NTES", "Nasdaq")]),
+    *(Instrument(id, name, "USD", "yahoo", ticker, f"{ticker} shares, {market}, without dividends", factors=_STOCKS, group=group)
+      for group, market, shares in _SHARES for id, name, ticker in shares),
 ]}
 
 

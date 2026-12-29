@@ -52,6 +52,8 @@ export const plain = (v: number) => {
 };
 export const pct = (v: number, digits = 1) => `${(v * 100).toFixed(digits)}%`;
 export const signed = (v: number, digits = 2) => `${v >= 0 ? '+' : '−'}${pct(Math.abs(v), digits)}`;
+/** Text on a filled up or down colour. */
+export const onTrend = (t: Theme) => t.bg === light.bg ? '#ffffff' : '#0f0f0f';
 export const trendColor = (t: Theme, s: number) => (s > 0 ? t.up : s < 0 ? t.down : t.muted);
 export const trendLabel = (s: number) => (s > 0 ? '▲ Uptrend' : s < 0 ? '▼ Downtrend' : '– No trend yet');
 export const forecastLabel = (s: number) => (s > 0 ? '▲ Uptrend' : s < 0 ? '▼ Downtrend' : '– Sideways');

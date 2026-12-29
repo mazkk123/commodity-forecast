@@ -2,7 +2,7 @@ import { Text, View } from 'react-native';
 import type { Report } from './api';
 import { useMoney } from './currency';
 import { useDates } from './dates';
-import { horizonLabel, pct, signed, trendColor, trendLabel, useTheme } from './theme';
+import { horizonLabel, pct, signed, useTheme } from './theme';
 import { Card, Row } from './ui';
 import { NEED, strongest, verdict } from './verdict';
 
@@ -63,9 +63,8 @@ export function Opportunity({ r }: { r: Report }) {
   const low = far.low / far.price - 1, high = far.high / far.price - 1;
   // "Each 1,000" is an amount in the chosen currency, not a dollar price to convert.
   const worth = (change: number) => Math.round(1000 * (1 + change)).toLocaleString('en-US');
-  const p = r.plan;
   return (
-    <Card title="Investment opportunity">
+    <Card title="Buy, sell or wait?">
       <Text style={{ color: say === 'Buy' ? t.up : say === 'Sell' ? t.down : t.text, fontSize: 24, fontWeight: '700' }}>
         {say === 'Buy' ? '▲ Possible buy' : say === 'Sell' ? '▼ Possible sell' : 'Wait: no clear opportunity'}
       </Text>
@@ -91,21 +90,7 @@ export function Opportunity({ r }: { r: Report }) {
       </View>
       <Text style={small}>In {test.n.toLocaleString('en-US')} daily tests{test.since ? ` since ${day(test.since)}` : ''}, the price ended inside its range {pct(test.band_coverage, 0)} of the time. It can go past either one. Fees are not included.</Text>
 
-      <View style={{ marginTop: 12 }}>
-        <Row head cells={['One-Way Formula', '']} />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 7, borderTopWidth: 1, borderTopColor: t.line }}>
-          <Text style={{ color: t.text, fontSize: 14 }}>Trend{r.signal.since ? ` since ${day(r.signal.since)}` : ''}</Text>
-          <Text style={{ color: trendColor(t, r.signal.state), fontSize: 14, fontWeight: '600' }}>{trendLabel(r.signal.state)}</Text>
-        </View>
-        {p && p.stop !== null && (
-          <Row cells={[`Exit a ${p.side > 0 ? 'buy' : 'sell'} if it ${p.side > 0 ? 'falls' : 'rises'} to`, `${money(p.stop)} (${signed(p.stop / r.price - 1)})`]} />
-        )}
-        {p?.past && <Row cells={['Past signals that made money', `${pct(p.past.won, 0)} of ${p.past.n}`]} />}
-      </View>
-      {!!r.signal.prelim && (
-        <Text style={[body, { marginTop: 8 }]}>Early warning: the trend may be turning {r.signal.prelim > 0 ? 'up' : 'down'}, not confirmed yet.</Text>
-      )}
-      <Text style={small}>The trend says where the price has been going, not where it will go. Not financial advice.</Text>
+      <Text style={small}>Not financial advice.</Text>
     </Card>
   );
 }

@@ -9,7 +9,8 @@ import { useDates } from './dates';
 const H = 220, TOP = 12, BOTTOM = 24, RIGHT = 48;
 
 /** Price history plus the 80% forecast band. Touch or drag to read values. */
-export function Chart({ history, forecasts }: { history: Point[]; forecasts: Forecast[] }) {
+export function Chart({ history: year, forecasts }: { history: Point[]; forecasts: Forecast[] }) {
+  const history = year.slice(-120);
   const t = useTheme();
   const { money } = useMoney();
   const { day } = useDates();

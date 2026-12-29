@@ -13,8 +13,10 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from . import calls, live, service
-from .data import INSTRUMENTS, remove_rolls
+import pandas as pd
+
+from . import calls, data, live, service
+from .data import INDEXES, INSTRUMENTS, remove_rolls
 from .store import Store
 
 log = logging.getLogger("forecaster")
@@ -28,14 +30,14 @@ _attempt: dict[str, float] = {}
 _running: set[str] = set()
 
 
-def run(id: str) -> None:
+def run(id: str, fetch=data.fetch) -> None:
     if id in _running:
         return
     _running.add(id)
     _attempt[id] = time.time()
     try:
         with _lock:
-            service.refresh(store, id)
+            service.refresh(store, id, fetch)
         _errors.pop(id, None)
     except Exception as e:  # one bad feed must not stop the others
         log.exception("refresh failed: %s", id)
@@ -72,7 +74,7 @@ def head(id: str) -> dict:
     i = INSTRUMENTS.get(id)
     if not i:
         raise HTTPException(404, "Unknown commodity")
-    return {"id": id, "name": i.name, "unit": i.unit, "note": i.note, "kind": i.kind, "monthly_roll": i.monthly_roll,
+    return {"id": id, "name": i.name, "unit": i.unit, "note": i.note, "kind": i.kind, "group": i.heading, "symbol": i.ticker, "monthly_roll": i.monthly_roll,
             "refreshing": id in _running, "error": _errors.get(id)}
 
 
@@ -93,6 +95,30 @@ def commodities():
         } if r else None
         out.append(head(id) | {"summary": s})
     return out
+
+
+@app.get("/indexes")
+def indexes():
+    """The wider market, from the stored outside influences."""
+    out = []
+    for id, (name, ref) in INDEXES.items():
+        c = store.bars(f"factor:{ref}")["close"]
+        if len(c) > 1:
+            out.append({"id": id, "name": name, "origin": c.index[-1], "price": float(c.iloc[-1]), "change": float(c.iloc[-1] / c.iloc[-2] - 1)})
+    return out
+
+
+def key_figures(close: pd.Series) -> dict:
+    """What exchanges list beside a price. Closing prices only; None where the history is too short."""
+    now, day = float(close.iloc[-1]), pd.Timestamp(close.index[-1])
+
+    def since(**back) -> float | None:
+        old = close[close.index <= (day - pd.DateOffset(**back)).strftime("%Y-%m-%d")]
+        return now / float(old.iloc[-1]) - 1 if len(old) else None
+    year = close[close.index > (day - pd.DateOffset(years=1)).strftime("%Y-%m-%d")]
+    return {"week": since(days=7), "month": since(months=1), "year": since(years=1), "five": since(years=5),
+            "low": float(year.min()), "high": float(year.max()), "whole_year": since(years=1) is not None,
+            "typical": float(close.pct_change().abs().tail(60).median())}
 
 
 @app.get("/live")
@@ -127,11 +153,15 @@ def commodity(id: str):
     if not r:
         return h | {"report": None}
     bars = store.bars(id)
-    recent = bars["close"].tail(120)
+    close = bars["close"]
+    recent = close[close.index > (pd.Timestamp(close.index[-1]) - pd.DateOffset(years=1)).strftime("%Y-%m-%d")]
+    older = close[close.index > (pd.Timestamp(close.index[-1]) - pd.DateOffset(years=5)).strftime("%Y-%m-%d")]
+    weekly = older.iloc[::-1].iloc[::7 if INSTRUMENTS[id].kind == "crypto" else 5].iloc[::-1]     # ends on the last day
     factor = calls.correction(list(reports().values()))
     for f in r["forecasts"]:
         f["chance_up"] = calls.corrected(f.get("raw_up", 0.5), factor)
     return h | {"report": r | {"history": [{"date": d, "close": c} for d, c in recent.items()],
+                               "weekly": [{"date": d, "close": c} for d, c in weekly.items()], "figures": key_figures(close),
                                "track_record": store.track_record(
                                    id, remove_rolls(bars) if INSTRUMENTS[id].monthly_roll else bars)}}
 

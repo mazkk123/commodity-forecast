@@ -10,7 +10,7 @@ const served = Platform.OS === 'web' && !__DEV__;
 export const API = process.env.EXPO_PUBLIC_API_URL ?? (served ? '' : `http://${devHost}:8000`);
 
 export type Head = {
-  id: string; name: string; unit: string; note: string; kind: 'commodity' | 'crypto' | 'stock'; monthly_roll: boolean;
+  id: string; name: string; unit: string; note: string; kind: 'commodity' | 'crypto' | 'stock'; group: string; symbol: string; monthly_roll: boolean;
   refreshing: boolean; error: string | null;
 };
 /** How far ahead to look: 30 days or 2 months. */
@@ -31,6 +31,7 @@ export type Backtest = {
   band_coverage: number; beats_random_walk: boolean;
   recent: { made: string; due: string; start: number; forecast: number; low: number; high: number; actual: number; in_range: boolean }[];
 };
+export type Index = { id: string; name: string; origin: string; price: number; change: number };
 export type Rates = { date: string | null; rates: Record<string, number>; names: Record<string, string> };
 export type Point = { date: string; close: number };
 type Said = { state: number; move: number; right: number | null; luck?: number | null; miss: number; runs: number[];
@@ -59,7 +60,10 @@ export type Report = {
   updated: string; origin: string; price: number; change: number; days: number;
   added: number; revised: number; young?: boolean;
   live: { price: number; time: number } | null;
-  history: Point[]; forecasts: Forecast[]; backtest: Backtest[];
+  /** A year of closes, and five years of weekly ones. */
+  history: Point[]; weekly: Point[];
+  figures: { week: number | null; month: number | null; year: number | null; five: number | null; low: number; high: number; whole_year: boolean; typical: number };
+  forecasts: Forecast[]; backtest: Backtest[];
   signal: {
     state: number; level: number | null; prelim?: number; since?: string | null;
     events: { date: string; event: string; state: number; setup: string }[];
@@ -120,7 +124,12 @@ export async function loadLive(): Promise<Live> {
 
 /** Fetch JSON; if the server is unreachable, fall back to the last copy. */
 export async function load<T>(path: string): Promise<{ data: T; stale: boolean }> {
-  if (embedded) return { data: embedded[path] as T, stale: false };
+  if (embedded) {
+    // The page holds the list; each market is its own file, fetched once per update
+    const from = embedded;
+    if (!(path in from)) from[path] = await getJson(`./markets/${path.split('/').pop()}.json`);
+    return { data: from[path] as T, stale: false };
+  }
   try {
     const r = await fetch(API + path, { signal: AbortSignal.timeout(10000) });
     if (!r.ok) throw new Error(`Server answered ${r.status}`);

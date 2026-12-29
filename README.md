@@ -7,7 +7,7 @@ See [PLAN.md](PLAN.md) for the method, test results and open items.
     python3 start.py          # Windows: py start.py
 
 It installs what it needs, starts the server and prints an address such as
-`http://192.168.1.20:8000`. The first run trains 30 markets (a few minutes).
+`http://192.168.1.20:8000`. The first run trains 57 markets (30 to 60 minutes, as one after another; the hosted page trains them side by side).
 Keep it running: it serves the app and does the daily retraining.
 
 ## Host it as a web page

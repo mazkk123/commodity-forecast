@@ -28,6 +28,11 @@ const VENUES: Record<string, Venue[]> = {
   microsoft: [share('msft')], amazon: [share('amzn')], apple: [share('aapl')], nvidia: [share('nvda')], oracle: [share('orcl')],
   meta: [share('meta')], moderna: [share('mrna')], jpmorgan: [share('jpm')], arm: [share('arm')],
   google: [share('googl')], nintendo: [share('ntdoy')], 'take-two': [share('ttwo')], roblox: [share('rblx')], netease: [share('ntes')],
+  netflix: [share('nflx')], adobe: [share('adbe')], palantir: [share('pltr')], salesforce: [share('crm')], amd: [share('amd')], intel: [share('intc')],
+  broadcom: [share('avgo')], tsmc: [share('tsm')], 'bank-of-america': [share('bac')], 'goldman-sachs': [share('gs')], berkshire: [share('brk.b')],
+  visa: [share('v')], mastercard: [share('ma')], 'eli-lilly': [share('lly')], 'johnson-johnson': [share('jnj')], pfizer: [share('pfe')], unitedhealth: [share('unh')],
+  costco: [share('cost')], walmart: [share('wmt')], 'coca-cola': [share('ko')], mcdonalds: [share('mcd')], nike: [share('nke')], disney: [share('dis')],
+  tesla: [share('tsla')], boeing: [share('ba')], exxon: [share('xom')], chevron: [share('cvx')],
   tencent: [{ ...share('0700.hk'), note: `This opens Tencent’s Hong Kong share, priced in Hong Kong dollars. The prices and stop-losses in this app are for its US dollar share, so do not copy them across. ${SHARE}` }],
 };
 
