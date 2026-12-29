@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 import pandas as pd
 
-from . import chaos, data, stops
+from . import chaos, data, mandelbrot, stops
 from .backtest import walk_forward
 from .model import HORIZONS, MIN_ROWS, YOUNG_ROWS, Hybrid, RangeOnly, build, build_young, month_cycle
 from .ranges import RangeModel
@@ -127,7 +127,8 @@ def refresh(store: Store, id: str, fetch=data.fetch, fetch_factor=data.fetch_fac
         "plan": stops.guide(model_bars, s, ds.vol),
         "factors": [{"name": data.FACTORS[t], "date": c.index[-1], "change_1d": float(c.iloc[-1] / c.iloc[-2] - 1),
                      "change_20d": float(c.iloc[-1] / c.iloc[-21] - 1)} for t, c in factors.items()],
-        "backtest": tests, "chaos": None if young else chaos.chaos_test(ds.z[-2000:], *ds.embedding)}
+        "backtest": tests, "chaos": None if young else chaos.chaos_test(ds.z[-2000:], *ds.embedding),
+        "mandelbrot": mandelbrot.report(model_bars)}
     store.save_report(id, body)
     return body
 

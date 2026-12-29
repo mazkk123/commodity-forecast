@@ -112,6 +112,11 @@ function ListScreen({ onOpen, trend, setTrend, kind, setKind }: {
                 <Text style={{ color: t.text, fontSize: 14, marginTop: 6 }}>
                   {i.summary.young ? 'Wait · too new to judge' : `${verdict(i.summary.chance_up)} · ${pct(i.summary.chance_up, 0)} chance of rising`}
                 </Text>
+                {!!i.summary.mandelbrot && (
+                  <Text style={{ color: t.muted, fontSize: 13, marginTop: 4 }}>
+                    Mandelbrot {['▼ Down', '– Flat', '▲ Up'][i.summary.mandelbrot.state + 1]} ({pct(i.summary.mandelbrot.right, 0)} right)
+                  </Text>
+                )}
               </>
             ) : (
               <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>{i.refreshing ? 'Fetching and training…' : i.error ?? 'Waiting for first update'}</Text>

@@ -95,6 +95,13 @@ Checked on the first 900 days of 14 other coins: 80% ranges held 77% / 77% / 79%
 Prices can be shown in 22 currencies. The model works in dollars; the app converts at
 the latest rate, past prices included. Riyal and dirham use their official fixed rates.
 
+## Mandelbrot section (29 Dec 2026): shown, not used
+At the user's request each market page shows z -> z*z + c matched to the last 120 days and run
+on for 20, with its own five-year record.
+Its run-on is labelled uptrend, downtrend or sideways (under 1%), always beside how often it was right. It never touches the forecast or the Buy/Sell/Wait
+verdict. For the six commodities it was right about direction 48% to 53% of the time, missed by
+more than "no change" in all six, and beat buy and hold in 2 of 24 runs.
+
 ## Large traders' positions and a fitted chaos curve (29 Dec 2026): tested, not adopted
 **CFTC weekly report** (publicreporting.cftc.gov): speculators', funds' and small traders' net
 positions and their changes, used only from after publication. 13 markets since 2017 (no iron ore:

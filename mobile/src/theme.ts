@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 
-const light = { bg: '#f5f5f5', card: '#ffffff', text: '#191919', muted: '#666666', line: '#e3e3e3', series: '#257de0', up: '#157f3c', down: '#b3261e' };
-const dark = { bg: '#0f0f0f', card: '#191919', text: '#efefef', muted: '#9c9c9c', line: '#333333', series: '#338ced', up: '#5bd08a', down: '#ff8f87' };
+const light = { bg: '#f5f5f5', card: '#ffffff', text: '#191919', muted: '#666666', line: '#e3e3e3', series: '#257de0', up: '#157f3c', down: '#b3261e', formula: '#eb6834' };
+const dark = { bg: '#0f0f0f', card: '#191919', text: '#efefef', muted: '#9c9c9c', line: '#333333', series: '#338ced', up: '#5bd08a', down: '#ff8f87', formula: '#d95926' };
 export type Theme = typeof light;
 
 // A web host may force a theme with data-theme on the page; otherwise follow the device.
@@ -31,5 +31,6 @@ export const pct = (v: number, digits = 1) => `${(v * 100).toFixed(digits)}%`;
 export const signed = (v: number) => `${v >= 0 ? '+' : '−'}${pct(Math.abs(v), 2)}`;
 export const trendColor = (t: Theme, s: number) => (s > 0 ? t.up : s < 0 ? t.down : t.muted);
 export const trendLabel = (s: number) => (s > 0 ? '▲ Uptrend' : s < 0 ? '▼ Downtrend' : '– No trend yet');
+export const forecastLabel = (s: number) => (s > 0 ? '▲ Uptrend' : s < 0 ? '▼ Downtrend' : '– Sideways');
 export const stateLabel = (s: number) => (s > 0 ? '▲ Buy' : s < 0 ? '▼ Sell' : '– Neutral');
 export const horizonLabel = (h: number) => (h === 1 ? '1 day' : `${h} days`);

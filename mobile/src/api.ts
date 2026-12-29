@@ -15,7 +15,7 @@ export type Head = {
 };
 export type Item = Head & {
   summary: { updated: string; origin: string; price: number; change: number; state: number;
-    range_20d: number; chance_up: number; since: string | null; young: boolean;
+    range_20d: number; chance_up: number; mandelbrot?: { state: number; right: number } | null; since: string | null; young: boolean;
   } | null;
 };
 export type Forecast = { h: number; price: number; median: number; low: number; high: number; trust: number; chance_up: number; within?: Record<string, number> };
@@ -45,6 +45,10 @@ export type Report = {
   } | null;
   factors: { name: string; date: string; change_1d: number; change_20d: number }[];
   chaos: { lyapunov: number; p_value: number; nonlinear_structure: boolean; horizon_days: number | null } | null;
+  mandelbrot?: {
+    move: number; state: number; c: [number, number]; ahead: number; days: Point[]; curve: number[];
+    past: { since: string; n: number; right: number; miss: number; miss_no_change: number; runs: number[]; hold: number };
+  } | null;
   track_record: { h: number; n: number; in_band: number; mae: number; random_walk_mae: number }[];
 };
 export type Detail = Head & { report: Report | null };

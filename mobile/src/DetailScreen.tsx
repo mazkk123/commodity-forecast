@@ -7,6 +7,7 @@ import { CurrencyButton, RateNote, useMoney } from './currency';
 import { horizonLabel, pct, signed, stateLabel, trendLabel, useTheme } from './theme';
 import { DateButton, useDates } from './dates';
 import { Margins, Opportunity } from './Opportunity';
+import { Mandelbrot } from './Mandelbrot';
 import { Trade } from './Trade';
 import { StopGuide } from './StopGuide';
 import { Card, CheckForUpdate, Foldout, Row } from './ui';
@@ -106,6 +107,8 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
           {!!r.plan && <StopGuide plan={r.plan} monthlyRoll={d.monthly_roll} />}
 
           <Scorecard tests={r.backtest} />
+
+          {!!r.mandelbrot && <Mandelbrot m={r.mandelbrot} />}
 
           <Foldout title="Signals, tests and details">
           <Card title="One-Way Formula signal">
