@@ -66,8 +66,9 @@ INSTRUMENTS = {i.id: i for i in [
     *(Instrument(id, name, "USD", "yahoo", t, f"{t} shares, {market}, without dividends", factors=_STOCKS) for id, name, t, market in [
         ("microsoft", "Microsoft", "MSFT", "Nasdaq"), ("amazon", "Amazon", "AMZN", "Nasdaq"), ("apple", "Apple", "AAPL", "Nasdaq"),
         ("nvidia", "Nvidia", "NVDA", "Nasdaq"), ("oracle", "Oracle", "ORCL", "New York Stock Exchange"),
-        ("iron-mountain", "Iron Mountain (IRM)", "IRM", "New York Stock Exchange"), ("meta", "Meta", "META", "Nasdaq"),
-        ("moderna", "Moderna", "MRNA", "Nasdaq"), ("jpmorgan", "JPMorgan Chase", "JPM", "New York Stock Exchange")]),
+        ("meta", "Meta", "META", "Nasdaq"),
+        ("moderna", "Moderna", "MRNA", "Nasdaq"), ("jpmorgan", "JPMorgan Chase", "JPM", "New York Stock Exchange"),
+        ("arm", "Arm", "ARM", "Nasdaq")]),
 ]}
 
 

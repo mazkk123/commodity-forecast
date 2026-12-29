@@ -43,7 +43,7 @@ export function Margins({ r }: { r: Report }) {
       {r.forecasts.map((f) => <Row key={f.h} cells={[horizonLabel(f.h), ...sizes.map((m) => chance(f.within?.[m] ?? 0))]} />)}
       <Text style={[small, { marginTop: 8 }]}>
         ✓ means 80% or more. A smaller margin is less likely to hold, and a shorter time is more likely to. This does not say which way the price will go.
-        {r.young ? ' This coin is new, so these chances are less reliable.' : ''}
+        {r.young ? ' This market is new, so these chances are less reliable.' : ''}
       </Text>
     </Card>
   );
@@ -71,7 +71,7 @@ export function Opportunity({ r }: { r: Report }) {
       </Text>
       {r.young ? (
         <Text style={[body, { marginTop: 4 }]}>
-          This coin has only {r.days} days of prices, too few to give a chance of rising. New coins can lose most of their value quickly.
+          There are only {r.days} days of prices, too few to give a chance of rising. New coins and shares can lose much of their value quickly.
         </Text>
       ) : (
         <>

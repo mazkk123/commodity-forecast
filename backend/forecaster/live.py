@@ -16,8 +16,8 @@ from concurrent.futures import ThreadPoolExecutor
 # spot price, and a futures quote is a different price).
 TICKERS = {"copper": "HG=F", "gold": "GC=F", "silver": "SI=F", "bitcoin": "BTC-USD", "ethereum": "ETH-USD", "bnb": "BNB-USD",
            "solana": "SOL-USD", "xrp": "XRP-USD", "cardano": "ADA-USD", "dogecoin": "DOGE-USD", "pump": "PUMP36507-USD", "litecoin": "LTC-USD",
-           "microsoft": "MSFT", "amazon": "AMZN", "apple": "AAPL", "nvidia": "NVDA", "oracle": "ORCL", "iron-mountain": "IRM",
-           "meta": "META", "moderna": "MRNA", "jpmorgan": "JPM"}
+           "microsoft": "MSFT", "amazon": "AMZN", "apple": "AAPL", "nvidia": "NVDA", "oracle": "ORCL",
+           "meta": "META", "moderna": "MRNA", "jpmorgan": "JPM", "arm": "ARM"}
 EVERY = 300
 _saved: tuple[float, dict] = (0.0, {})
 _lock = threading.Lock()

@@ -26,7 +26,7 @@ const VENUES: Record<string, Venue[]> = {
   cardano: [coinbase('cardano'), kraken('cardano')], dogecoin: [coinbase('dogecoin'), kraken('dogecoin')],
   pump: [coinbase('pump-fun-solana'), kraken('pump')], litecoin: [coinbase('litecoin')],
   microsoft: [share('msft')], amazon: [share('amzn')], apple: [share('aapl')], nvidia: [share('nvda')], oracle: [share('orcl')],
-  'iron-mountain': [share('irm')], meta: [share('meta')], moderna: [share('mrna')], jpmorgan: [share('jpm')],
+  meta: [share('meta')], moderna: [share('mrna')], jpmorgan: [share('jpm')], arm: [share('arm')],
 };
 
 /** Hands over to the user's own investment app. No account details or orders pass through here. */
@@ -60,7 +60,7 @@ export function Trade({ id, name, r }: { id: string; name: string; r: Report }) 
       <Text style={[small, { marginTop: 8 }]}>Opens {venues.map((v) => v.app).join(' or ')}. You sign in and confirm the order there.</Text>
       <Sheet title={`${side} ${name}`} open={open} onClose={() => setOpen(false)}>
         <Text style={body}>
-          {r.young ? 'This app has no forecast of up or down for this coin. It is too new.'
+          {r.young ? 'This app has no forecast of up or down here. This market is too new.'
             : verdict(up) === side ? `This app sees a possible ${side.toLowerCase()}: ${pct(up, 0)} chance of rising.`
               : `This app does not suggest this now: ${pct(up, 0)} chance of rising.`}
         </Text>

@@ -98,7 +98,7 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
           <RateNote />
 
           <FormulaSwitch />
-          {r.outlook ? <Outlook o={r.outlook} daily={d.kind === 'crypto'} answer={r.young ? 'Wait. This coin is too new to judge' : `${verdict(best!.chance_up)}, with a ${pct(best!.chance_up, 0)} chance of rising`} />
+          {r.outlook ? <Outlook o={r.outlook} daily={d.kind === 'crypto'} answer={r.young ? 'Wait. This market is too new to judge' : `${verdict(best!.chance_up)}, with a ${pct(best!.chance_up, 0)} chance of rising`} />
             : <Text style={[body, { marginBottom: 12 }]}>There is no 30-day forecast here yet: too little price history, or the last update failed.</Text>}
           {shown === 'oneway' ? !!r.plan && <StopGuide plan={r.plan} monthlyRoll={d.monthly_roll} />
             : !r.outlook ? null : shown === 'all' ? <StopTable r={r} o={r.outlook} />

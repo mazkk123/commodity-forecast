@@ -154,13 +154,16 @@ Ethereum and hardly at all elsewhere; and owning coins only on the signal made l
 7 of 8 coins. Worth recording live before trusting.
 
 ## Stocks (29 Dec 2026)
-Microsoft, Amazon, Apple, Nvidia, Oracle, Iron Mountain (IRM), Meta, Moderna and JPMorgan, from Yahoo:
+Microsoft, Amazon, Apple, Nvidia, Oracle, Meta, Moderna, JPMorgan and Arm, from Yahoo:
 closes adjusted for splits, not dividends, so "holding" is understated. They use the same model and three
 strategies, with the S&P 500, Nasdaq, VIX, 10-year yield and dollar as outside influences. The app knows nothing of
 earnings dates. Average over the nine since Dec 2021, right about direction at 30 days / 2 months:
 One-Way 50% / 53%, Mandelbrot 51% / 54%, Julia 54% / 55%; none of 54 noise tests came under 5%.
 Average miss against "no change": 1.00 / 1.00, 1.39 / 1.43 and 1.13 / 1.21. The range model beat plain
 volatility by 2.5% and its ranges held 82%; adding stocks left the other markets' ranges as good as before.
+Those averages were taken with Iron Mountain in the list and without Arm, which replaced it the same day. Arm
+listed in September 2023, so it gets a range but no chance of rising until it has 1,700 days of prices. Its three
+strategies were right 39% to 49% in under 100 overlapping tests, all worse than "no change".
 
 ## Dollar signal on the coin pages (29 Dec 2026): shown, being tested live
 `dollar.py`: the opposite of the US dollar index's 91-day change, looking 63 days ahead. On weekly tests of
