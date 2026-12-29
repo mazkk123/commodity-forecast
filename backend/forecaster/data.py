@@ -26,7 +26,7 @@ class Instrument:
 
     @property
     def kind(self) -> str:
-        return "crypto" if self.note == _DAILY else "commodity"
+        return "crypto" if self.note == _DAILY else "stock" if self.factors == _STOCKS else "commodity"
 
 
 _EIA = "https://raw.githubusercontent.com/datasets/oil-prices/main/data/{}-daily.csv"
@@ -42,6 +42,7 @@ FACTORS = {
 _METALS = ("DX-Y.NYB", "^TNX", "^VIX", "^GSPC")
 _OIL = ("XLE", "DX-Y.NYB", "^GSPC", "^VIX", "HG=F")
 _CRYPTO = ("^IXIC", "DX-Y.NYB", "^VIX", "GC=F")
+_STOCKS = ("^GSPC", "^IXIC", "^VIX", "^TNX", "DX-Y.NYB")
 _ALTS = ("BTC-USD", "ETH-USD", *_CRYPTO)
 INSTRUMENTS = {i.id: i for i in [
     Instrument("iron-ore", "Iron ore 62% Fe", "USD/t", "yahoo", "TIO=F", "CME futures, CFR China", monthly_roll=True,
@@ -61,6 +62,12 @@ INSTRUMENTS = {i.id: i for i in [
     Instrument("dogecoin", "Dogecoin", "USD", "yahoo", "DOGE-USD", _DAILY, factors=_ALTS),
     Instrument("pump", "Pump.fun (PUMP)", "USD", "yahoo", "PUMP36507-USD", _DAILY),
     Instrument("litecoin", "Litecoin", "USD", "yahoo", "LTC-USD", _DAILY, factors=_ALTS),
+    # Yahoo's closes are adjusted for splits but not for dividends
+    *(Instrument(id, name, "USD", "yahoo", t, f"{t} shares, {market}, without dividends", factors=_STOCKS) for id, name, t, market in [
+        ("microsoft", "Microsoft", "MSFT", "Nasdaq"), ("amazon", "Amazon", "AMZN", "Nasdaq"), ("apple", "Apple", "AAPL", "Nasdaq"),
+        ("nvidia", "Nvidia", "NVDA", "Nasdaq"), ("oracle", "Oracle", "ORCL", "New York Stock Exchange"),
+        ("iron-mountain", "Iron Mountain (IRM)", "IRM", "New York Stock Exchange"), ("meta", "Meta", "META", "Nasdaq"),
+        ("moderna", "Moderna", "MRNA", "Nasdaq"), ("jpmorgan", "JPMorgan Chase", "JPM", "New York Stock Exchange")]),
 ]}
 
 

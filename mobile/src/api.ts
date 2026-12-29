@@ -10,7 +10,7 @@ const served = Platform.OS === 'web' && !__DEV__;
 export const API = process.env.EXPO_PUBLIC_API_URL ?? (served ? '' : `http://${devHost}:8000`);
 
 export type Head = {
-  id: string; name: string; unit: string; note: string; kind: 'commodity' | 'crypto'; monthly_roll: boolean;
+  id: string; name: string; unit: string; note: string; kind: 'commodity' | 'crypto' | 'stock'; monthly_roll: boolean;
   refreshing: boolean; error: string | null;
 };
 /** How far ahead to look: 30 days or 2 months. */
@@ -101,7 +101,7 @@ async function coins(): Promise<Live['prices']> {
 }
 
 /** Latest prices between the daily forecasts. The hosted page asks Kraken for coins; the
-    file kept by the live.yml job covers metals, and coins if Kraken does not answer. */
+    file kept by the live.yml job covers metals and stocks, and coins if Kraken does not answer. */
 export async function loadLive(): Promise<Live> {
   if (!embedded) return getJson(`${API}/live`);
   const [file, fresh] = await Promise.allSettled([getJson(process.env.EXPO_PUBLIC_LIVE_URL ?? './live.json') as Promise<Live>, coins()]);

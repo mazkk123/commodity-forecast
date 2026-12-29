@@ -15,7 +15,7 @@ from . import api, service
 from .data import INSTRUMENTS
 from .store import now
 
-ABOUT = ("Price forecast dashboard for iron ore, copper, gold, silver, oil, Bitcoin, Ethereum and other cryptocurrencies. Pick one to see "
+ABOUT = ("Price forecast dashboard for iron ore, copper, gold, silver, oil, Bitcoin, Ethereum and other cryptocurrencies, and large US stocks. Pick one to see "
          "its price chart, forecasts for 30 days and 2 months, One-Way Formula signal and "
          "how the model did in past testing. Clean mobile layout with light and dark themes.")
 

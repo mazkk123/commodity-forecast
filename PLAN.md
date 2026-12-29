@@ -153,6 +153,15 @@ move together, so this is nearly one market with about 70 separate 9-week period
 Ethereum and hardly at all elsewhere; and owning coins only on the signal made less than holding for
 7 of 8 coins. Worth recording live before trusting.
 
+## Stocks (29 Dec 2026)
+Microsoft, Amazon, Apple, Nvidia, Oracle, Iron Mountain (IRM), Meta, Moderna and JPMorgan, from Yahoo:
+closes adjusted for splits, not dividends, so "holding" is understated. They use the same model and three
+strategies, with the S&P 500, Nasdaq, VIX, 10-year yield and dollar as outside influences. The app knows nothing of
+earnings dates. Average over the nine since Dec 2021, right about direction at 30 days / 2 months:
+One-Way 50% / 53%, Mandelbrot 51% / 54%, Julia 54% / 55%; none of 54 noise tests came under 5%.
+Average miss against "no change": 1.00 / 1.00, 1.39 / 1.43 and 1.13 / 1.21. The range model beat plain
+volatility by 2.5% and its ranges held 82%; adding stocks left the other markets' ranges as good as before.
+
 ## Live prices
 The page checks for new prices and newly published forecasts every 5 minutes. Coins come straight
 from Kraken's public price service. Copper, gold and silver come from a file on the `live` branch,

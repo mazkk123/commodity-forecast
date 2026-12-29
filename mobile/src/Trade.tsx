@@ -9,10 +9,12 @@ import { strongest, verdict } from './verdict';
 
 const COIN = 'You buy or sell the coin itself, so you can only sell what you own there.';
 const CFD = 'Usually traded as a CFD: you do not own the metal or oil, borrowed money can be involved, and losses can be fast.';
+const SHARE = 'Buying without borrowed money usually gets you the share itself. Selling a share you do not own is a CFD: borrowed money is involved, and losses can be fast.';
 type Venue = { app: string; url: string; note: string };
 const coinbase = (slug: string): Venue => ({ app: 'Coinbase', url: `https://www.coinbase.com/price/${slug}`, note: COIN });
 const kraken = (slug: string): Venue => ({ app: 'Kraken', url: `https://www.kraken.com/prices/${slug}`, note: COIN });
 const etoro = (slug: string): Venue => ({ app: 'eToro', url: `https://www.etoro.com/markets/${slug}`, note: CFD });
+const share = (ticker: string): Venue => ({ ...etoro(ticker), note: SHARE });
 
 // Each page was checked to exist for that market. Do not guess new ones: some sites list look-alike coins.
 const VENUES: Record<string, Venue[]> = {
@@ -23,6 +25,8 @@ const VENUES: Record<string, Venue[]> = {
   bnb: [coinbase('bnb'), kraken('bnb')], solana: [coinbase('solana'), kraken('solana')], xrp: [coinbase('xrp'), kraken('xrp')],
   cardano: [coinbase('cardano'), kraken('cardano')], dogecoin: [coinbase('dogecoin'), kraken('dogecoin')],
   pump: [coinbase('pump-fun-solana'), kraken('pump')], litecoin: [coinbase('litecoin')],
+  microsoft: [share('msft')], amazon: [share('amzn')], apple: [share('aapl')], nvidia: [share('nvda')], oracle: [share('orcl')],
+  'iron-mountain': [share('irm')], meta: [share('meta')], moderna: [share('mrna')], jpmorgan: [share('jpm')],
 };
 
 /** Hands over to the user's own investment app. No account details or orders pass through here. */

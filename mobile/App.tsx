@@ -40,7 +40,7 @@ function TopCalls({ data, onOpen }: { data: Calls; onOpen: (id: string) => void 
 
 type Trend = 'all' | 'up' | 'down' | 'flat';
 type Kind = 'all' | Item['kind'];
-const KINDS = [['all', 'All'], ['commodity', 'Commodities'], ['crypto', 'Crypto']] as const;
+const KINDS = [['all', 'All'], ['commodity', 'Commodities'], ['crypto', 'Crypto'], ['stock', 'Stocks']] as const;
 const stateOf = (i: Item, s: Strategy, span: Span) => (s === 'oneway' ? i.summary?.state : i.summary?.spans?.[span]?.[s].state);
 const WANTED = { up: 1, down: -1, flat: 0 };
 /** Side by side, a market counts as up or down only when every strategy says so. */
@@ -130,7 +130,7 @@ function ListScreen({ onOpen, filters, setFilters }: { onOpen: (id: string) => v
   }, [version]);
 
   const word = find.trim().toLowerCase();
-  const ofKind = items.filter((i) => (kind === 'all' || i.kind === kind) && `${i.name} ${i.id}`.toLowerCase().includes(word));
+  const ofKind = items.filter((i) => (kind === 'all' || i.kind === kind) && `${i.name} ${i.id} ${i.note}`.toLowerCase().includes(word));
   const matching = ofKind.filter((i) => inTrend(i, trend, shown, span));
   const count = (f: Trend) => ofKind.filter((i) => inTrend(i, f, shown, span)).length;
   const set = (f: Partial<Filters>) => setFilters({ ...filters, ...f });
