@@ -73,6 +73,8 @@ export type Report = {
   chaos: { lyapunov: number; p_value: number; nonlinear_structure: boolean; horizon_days: number | null } | null;
   outlook?: Outlook | null;
   dollar?: DollarCall | null;
+  /** Shares only: company results days, seen from the last price. `next` is a guess. */
+  results?: { last: string; next: string | null; n: number; usual: number | null; biggest: number | null } | null;
   track_record: { h: number; n: number; in_band: number; mae: number; random_walk_mae: number }[];
 };
 export type Detail = Head & { report: Report | null };

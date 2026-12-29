@@ -172,6 +172,20 @@ Each day's call is saved in `dollar_calls`, never rewritten, and scored 63 days 
 due 1 Mar 2027. The record lives in the daily job's cached database, like the forecast record.
 It has no part in Buy/Sell/Wait.
 
+## Lyapunov exponents, news and events (29 Dec 2026)
+- **"Detecting chaos in financial time series" (Yalamova and others).** Rolling largest Lyapunov exponent (Rosenstein), 1,000
+  days, on 27 markets and the S&P 500: the exponent was no higher than that of the same days shuffled in 27 of 28. It
+  predicted neither direction (49-51% right), falls, nor the size of moves. Not adopted. The paper calls its own evidence inconclusive.
+- **News mood (two US newspaper indexes, Federal Reserve Bank of San Francisco's news sentiment, consumer confidence).** No
+  signal was right in the same way before and after 2017 for any group; on size, news made ranges worse for commodities and coins and
+  0.4% better for shares. Not adopted.
+- **Interest-rate decisions and US jobs days.** Moves are 0.9 to 1.3 times as large; range scores changed by 0.2% or less. Not adopted.
+- **Company results: adopted for ranges (`results.py`).** On the day, shares moved 3.9 times as much and the next-day range held 25%
+  of the time. Dates are guessed from last year's (half within a day, 91% within a week). Widths measured up to 2016 improved the 2017-2026
+  range score by 0.6% to 2.1% at every span, for 8 to 10 of 11 shares. After results the price kept going the same way 49-55% of the
+  time, so nothing is said about direction. Tencent, Nintendo, NetEase and Arm have no such filing list here and are unchanged.
+- **EA** left the stock market on 4 August 2026. Tencent and Nintendo use their US dollar shares.
+
 ## Live prices
 The page checks for new prices and newly published forecasts every 5 minutes. Coins come straight
 from Kraken's public price service. Copper, gold and silver come from a file on the `live` branch,

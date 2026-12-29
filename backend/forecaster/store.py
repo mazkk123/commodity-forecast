@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS bars(id TEXT, date TEXT, high REAL, low REAL, close R
 CREATE TABLE IF NOT EXISTS forecasts(id TEXT, origin TEXT, h INTEGER, price REAL, median REAL,
   low REAL, high REAL, trust REAL, created TEXT, PRIMARY KEY(id, origin, h));
 CREATE TABLE IF NOT EXISTS dollar_calls(id TEXT, origin TEXT, side INTEGER, price REAL, created TEXT, PRIMARY KEY(id, origin));
+CREATE TABLE IF NOT EXISTS results(id TEXT, at TEXT, PRIMARY KEY(id, at));
 CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY, created TEXT, body TEXT);
 """
 
@@ -84,6 +85,14 @@ class Store:
     def dollar_calls(self, id: str) -> list[tuple[str, int, float]]:
         with self.db() as c:
             return c.execute("SELECT origin,side,price FROM dollar_calls WHERE id=? ORDER BY origin", (id,)).fetchall()
+
+    def add_results(self, id: str, times: list[str]) -> None:
+        with self.db() as c:
+            c.executemany("INSERT OR IGNORE INTO results VALUES(?,?)", [(id, t) for t in times])
+
+    def results(self, id: str) -> list[str]:
+        with self.db() as c:
+            return [t for t, in c.execute("SELECT at FROM results WHERE id=? ORDER BY at", (id,))]
 
     def save_report(self, id: str, body: dict) -> None:
         with self.db() as c:

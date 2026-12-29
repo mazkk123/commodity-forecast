@@ -12,6 +12,7 @@ import { Margins, Opportunity } from './Opportunity';
 import { FormulaSwitch, NAMES, useFormula } from './formula';
 import { Finished, StopTable, Thousand } from './Results';
 import { DollarSignal } from './DollarSignal';
+import { ResultsDay } from './ResultsDay';
 import { HowItWorks } from './Sets';
 import { Outlook } from './Outlook';
 import { PathStops } from './PathStops';
@@ -105,6 +106,7 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
               : <PathStops name={NAMES[shown]} s={r.outlook.spans[span][shown].stops} days={r.outlook.spans[span].h} />}
           <Trade id={d.id} name={d.name} r={r} />
           {!!r.dollar && <DollarSignal s={r.dollar} />}
+          {!!r.results?.next && <ResultsDay s={r.results} next={r.results.next} />}
           {!!r.outlook && <Foldout title="Forecast vs actual"><Finished o={r.outlook} /></Foldout>}
           {!!r.outlook && <Foldout title="What $1,000 became"><Thousand o={r.outlook} /></Foldout>}
           {(shown === 'mandelbrot' || shown === 'julia') && !!r.outlook && <Foldout title="How it works"><HowItWorks o={r.outlook} which={shown} /></Foldout>}

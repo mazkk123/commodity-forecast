@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 import pandas as pd
 
-from . import chaos, data, dollar, outlook, stops
+from . import chaos, data, dollar, outlook, results, stops
 from .backtest import walk_forward
 from .model import HORIZONS, MIN_ROWS, YOUNG_ROWS, Hybrid, RangeOnly, build, build_young, month_cycle
 from .ranges import RangeModel
@@ -83,7 +83,7 @@ def range_model(store: Store) -> RangeModel | None:
     return model
 
 
-def refresh(store: Store, id: str, fetch=data.fetch, fetch_factor=data.fetch_factor) -> dict:
+def refresh(store: Store, id: str, fetch=data.fetch, fetch_factor=data.fetch_factor, fetch_results=results.fetch) -> dict:
     inst = data.INSTRUMENTS[id]
     bars, live = fetch(inst)
     added, revised = store.upsert_bars(id, bars)
@@ -97,6 +97,9 @@ def refresh(store: Store, id: str, fetch=data.fetch, fetch_factor=data.fetch_fac
     factors = {t: factor_bars(store, t, fetch_factor)["close"] for t in inst.factors}
     factor_bars(store, "^VIX", fetch_factor)   # the range model needs it for every market
     ranges = range_model(store)
+    company = results.known(store, id, fetch_results)
+    if ranges and company:
+        ranges = results.Aware(ranges, company)
     origin, price = bars.index[-1], float(bars["close"].iloc[-1])
     forecasts, tests = [], []
     for h in HORIZONS:
@@ -132,6 +135,7 @@ def refresh(store: Store, id: str, fetch=data.fetch, fetch_factor=data.fetch_fac
                                   (lambda h: ranges.factor(model_bars, ds.r, h)) if ranges else None)}
     if inst.kind == "crypto":
         body["dollar"] = dollar.report(store, id, bars, factor_bars(store, dollar.TICKER, fetch_factor)["close"])
+    body["results"] = results.report(bars, company)
     store.save_report(id, body)
     return body
 
