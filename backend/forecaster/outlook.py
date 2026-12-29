@@ -5,6 +5,8 @@ Shown, never used: the Buy/Sell/Wait verdict comes from the tested model alone.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 import pandas as pd
 
@@ -45,9 +47,9 @@ def luck(side: np.ndarray, real: np.ndarray, gap: int) -> float | None:
     return float((hits >= hits[0]).mean())
 
 
-def report(bars: pd.DataFrame, state: np.ndarray, daily: bool, livelier: np.ndarray | None = None) -> dict | None:
+def report(bars: pd.DataFrame, state: np.ndarray, daily: bool, livelier: Callable[[int], np.ndarray] | None = None) -> dict | None:
     """state: the One-Way Formula's trend for each bar. livelier: the range model's view of
-    how much livelier the coming weeks will be than the last month; it sets the range only."""
+    how much livelier the next h days will be than the last month; it sets the range only."""
     x = np.log(bars["close"].to_numpy(float))
     price, last, vol = np.exp(x), len(x) - 1, ewma_vol(x)
     spans = dict(DAILY if daily else WEEKDAYS)
@@ -70,7 +72,7 @@ def report(bars: pd.DataFrame, state: np.ndarray, daily: bool, livelier: np.ndar
         oneway = beta(state, y, h) * state * scale          # expected log move, known on the day
         due = np.array([t for t in tested if t + h <= last])
         real = x[due + h] - x[due]
-        band = scale if livelier is None else scale * livelier
+        band = scale if livelier is None else scale * livelier(h)
         size = np.abs(x[h:] - x[:-h]) / band[:-h]
         half = half_width(size, last, h) * band[-1]
         ranged = [t for t in due if t - h - 60 >= LEAST]

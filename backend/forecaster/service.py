@@ -129,7 +129,7 @@ def refresh(store: Store, id: str, fetch=data.fetch, fetch_factor=data.fetch_fac
                      "change_20d": float(c.iloc[-1] / c.iloc[-21] - 1)} for t, c in factors.items()],
         "backtest": tests, "chaos": None if young else chaos.chaos_test(ds.z[-2000:], *ds.embedding),
         "outlook": outlook.report(model_bars, s["state"].to_numpy(float), inst.kind == "crypto",
-                                  ranges.factor(model_bars, ds.r, 20) if ranges else None)}
+                                  (lambda h: ranges.factor(model_bars, ds.r, h)) if ranges else None)}
     store.save_report(id, body)
     return body
 

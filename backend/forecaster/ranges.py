@@ -16,7 +16,8 @@ from sklearn.preprocessing import StandardScaler
 from .model import ewma_vol
 
 FIRST_YEAR = 2008
-SPANS = {1: 5, 5: 5, 20: 20}   # horizon -> days over which volatility is measured
+# horizon -> days over which volatility is measured; the last four are 30 days and 2 months, in market days and in all days
+SPANS = {1: 5, 5: 5, 20: 20, 21: 21, 42: 42, 30: 30, 60: 60}
 SETTLE = 300                   # rows needed before the inputs mean anything
 
 

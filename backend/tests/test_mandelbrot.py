@@ -98,6 +98,6 @@ def test_luck_is_small_only_for_calls_with_real_timing():
 def test_livelier_weeks_ahead_widen_only_the_range():
     x = np.cumsum(np.random.default_rng(1).normal(0, 0.01, 600)) + 4
     calm, wild = np.ones(600), np.r_[np.ones(599), 2.0]
-    a, b = (outlook.report(bars(x), np.ones(600), False, f)["spans"]["two"] for f in (calm, wild))
+    a, b = (outlook.report(bars(x), np.ones(600), False, lambda h, f=f: f)["spans"]["two"] for f in (calm, wild))
     assert np.log(b["high"] / b["low"]) == pytest.approx(2 * np.log(a["high"] / a["low"]))
     assert a["julia"]["move"] == b["julia"]["move"] and a["held"] == b["held"]

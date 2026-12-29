@@ -130,6 +130,29 @@ has little support in markets. Its references suggest four ideas, tested on 15 m
 start date, which keeps their rhythm and breaks their timing. Over 15 markets, 2 spans and 3
 strategies none of the 90 tests came under 5% (about 4 would by chance); the median was 64%.
 
+## Peters, *Chaos and Order in the Capital Markets* (1991) (29 Dec 2026)
+Peters says himself that his method "does not yet offer forecasting ability" (chapter 13). His own
+evidence is on shares, bonds and currencies. Tested here, past-only:
+
+| Idea | Result |
+|---|---|
+| Hurst exponent on monthly returns, against the same returns shuffled | Bitcoin is the only one of 14 under 5% (p 0.025), about what chance gives. Longer monthly averages (oil since 1946, gold since 1971, copper and iron ore since 1992) look persistent, but averaging adds some of that |
+| Follow the 1, 3, 6, 12 or 48-month trend | 12 months is best: 52.5% to 52.9%, p 0.07 to 0.09. Not adopted |
+| Rebuild the "phase space" from detrended prices, 3 dimensions, 48-month cycle | Right 49% to 51%; error 16% to 31% worse than "no change" in all 14 markets. Rejected |
+| Vaga's Coherent Market: trade only when the crowd and the fundamentals agree | Right 51% to 54%, p 0.12 or more. Rejected |
+| Fundamentals alone: dollar, 10-year yield and Fed rate falling | See below |
+| Volatility swings back, and depends on the span | **Adopted**: the range model now has its own 30-day and 2-month targets. Range score better in 11 and 14 of 14 markets (0.2% and 1.0%), held equally often |
+
+**Weaker dollar, coins up: a lead, not proven.** Falling fundamentals looked right 55% over 9 weeks
+since 2006, but failed on commodities (51% to 52% at best) and on unused data from 1973 to 2005 (48%).
+The coins carried it. For coins, the 3-month change in the US dollar index alone was right 62% over
+9 weeks and 56% over 4 weeks, and the combined rule 61% before 2020 and 60% after. It fades smoothly
+for shorter and longer looks (52% to 61%) rather than being one lucky setting. Against it: coins
+move together, so this is nearly one market with about 70 separate 9-week periods; it was picked from about
+40 tries; bitcoin was 44% in 2015 and 49% in 2026; the forecast error improved by 3% for Bitcoin and
+Ethereum and hardly at all elsewhere; and owning coins only on the signal made less than holding for
+7 of 8 coins. Worth recording live before trusting.
+
 ## Live prices
 The page checks for new prices and newly published forecasts every 5 minutes. Coins come straight
 from Kraken's public price service. Copper, gold and silver come from a file on the `live` branch,
