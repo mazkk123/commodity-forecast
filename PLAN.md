@@ -184,6 +184,8 @@ It has no part in Buy/Sell/Wait.
   of the time. Dates are guessed from last year's (half within a day, 91% within a week). Widths measured up to 2016 improved the 2017-2026
   range score by 0.6% to 2.1% at every span, for 8 to 10 of 11 shares. After results the price kept going the same way 49-55% of the
   time, so nothing is said about direction. Tencent, Nintendo, NetEase and Arm have no such filing list here and are unchanged.
+- **News tone for each company: not tested.** GDELT's free archive (daily tone since 2017) refused all 45 slow requests, asking for fewer.
+- **Product launches: not tested.** No list of past launch dates.
 - **EA** left the stock market on 4 August 2026. Tencent and Nintendo use their US dollar shares.
 
 ## Live prices
