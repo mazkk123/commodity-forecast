@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 import pandas as pd
 
-from . import chaos, data, outlook, stops
+from . import chaos, data, dollar, outlook, stops
 from .backtest import walk_forward
 from .model import HORIZONS, MIN_ROWS, YOUNG_ROWS, Hybrid, RangeOnly, build, build_young, month_cycle
 from .ranges import RangeModel
@@ -130,6 +130,8 @@ def refresh(store: Store, id: str, fetch=data.fetch, fetch_factor=data.fetch_fac
         "backtest": tests, "chaos": None if young else chaos.chaos_test(ds.z[-2000:], *ds.embedding),
         "outlook": outlook.report(model_bars, s["state"].to_numpy(float), inst.kind == "crypto",
                                   (lambda h: ranges.factor(model_bars, ds.r, h)) if ranges else None)}
+    if inst.kind == "crypto":
+        body["dollar"] = dollar.report(store, id, bars, factor_bars(store, dollar.TICKER, fetch_factor)["close"])
     store.save_report(id, body)
     return body
 

@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS bars(id TEXT, date TEXT, high REAL, low REAL, close R
   PRIMARY KEY(id, date));
 CREATE TABLE IF NOT EXISTS forecasts(id TEXT, origin TEXT, h INTEGER, price REAL, median REAL,
   low REAL, high REAL, trust REAL, created TEXT, PRIMARY KEY(id, origin, h));
+CREATE TABLE IF NOT EXISTS dollar_calls(id TEXT, origin TEXT, side INTEGER, price REAL, created TEXT, PRIMARY KEY(id, origin));
 CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY, created TEXT, body TEXT);
 """
 
@@ -74,6 +75,15 @@ class Store:
         return [{"h": h, "n": len(v), "in_band": sum(a for a, _, _ in v) / len(v),
                  "mae": sum(b for _, b, _ in v) / len(v),
                  "random_walk_mae": sum(c for _, _, c in v) / len(v)} for h, v in sorted(out.items())]
+
+    def add_dollar_call(self, id: str, origin: str, side: int, price: float) -> None:
+        """First call for a day stands, as for forecasts."""
+        with self.db() as c:
+            c.execute("INSERT OR IGNORE INTO dollar_calls VALUES(?,?,?,?,?)", (id, origin, side, price, now()))
+
+    def dollar_calls(self, id: str) -> list[tuple[str, int, float]]:
+        with self.db() as c:
+            return c.execute("SELECT origin,side,price FROM dollar_calls WHERE id=? ORDER BY origin", (id,)).fetchall()
 
     def save_report(self, id: str, body: dict) -> None:
         with self.db() as c:

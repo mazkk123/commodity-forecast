@@ -45,6 +45,12 @@ export type SpanReport = {
   h: number; end: string; since: string; n: number; low: number; high: number; held: number | null; no_change: number; hold: number;
   oneway: Said & { before: number }; mandelbrot: Curve; julia: Curve; agree: { n: number; right: number | null };
 };
+/** Coins only: what the US dollar's last three months say about the next nine weeks. */
+export type DollarCall = {
+  state: number; change: number; origin: string; end: string;
+  past: { n: number; since: string; right: number; always_up: number; luck: number | null } | null;
+  live: { since: string | null; made: number; n: number; right: number | null; first_due: string | null };
+};
 export type Pair = [number, number];
 export type Outlook = { days: Point[]; mandelbrot: { c: Pair; fit: number[] }; julia: { c: Pair; start: Pair; fit: number[] }; spans: Record<Span, SpanReport> };
 export type Live = { checked: number; prices: Record<string, { price: number; time: number }> };
@@ -66,6 +72,7 @@ export type Report = {
   factors: { name: string; date: string; change_1d: number; change_20d: number }[];
   chaos: { lyapunov: number; p_value: number; nonlinear_structure: boolean; horizon_days: number | null } | null;
   outlook?: Outlook | null;
+  dollar?: DollarCall | null;
   track_record: { h: number; n: number; in_band: number; mae: number; random_walk_mae: number }[];
 };
 export type Detail = Head & { report: Report | null };

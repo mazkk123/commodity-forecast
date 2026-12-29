@@ -162,6 +162,13 @@ One-Way 50% / 53%, Mandelbrot 51% / 54%, Julia 54% / 55%; none of 54 noise tests
 Average miss against "no change": 1.00 / 1.00, 1.39 / 1.43 and 1.13 / 1.21. The range model beat plain
 volatility by 2.5% and its ranges held 82%; adding stocks left the other markets' ranges as good as before.
 
+## Dollar signal on the coin pages (29 Dec 2026): shown, being tested live
+`dollar.py`: the opposite of the US dollar index's 91-day change, looking 63 days ahead. On weekly tests of
+each coin's old prices it was right 57% to 64% (54% for Pump.fun, 67 tests), but it was picked on those same prices.
+Each day's call is saved in `dollar_calls`, never rewritten, and scored 63 days later; the first is
+due 1 Mar 2027. The record lives in the daily job's cached database, like the forecast record.
+It has no part in Buy/Sell/Wait.
+
 ## Live prices
 The page checks for new prices and newly published forecasts every 5 minutes. Coins come straight
 from Kraken's public price service. Copper, gold and silver come from a file on the `live` branch,
