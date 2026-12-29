@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { load, type Rates } from './api';
 import { plain, useTheme } from './theme';
+import { useDates } from './dates';
+import { Picker } from './ui';
 
 type Choice = { code: string; rates: Rates; choose: (code: string) => void };
 const none: Rates = { date: null, rates: { USD: 1 }, names: { USD: 'US dollar' } };
@@ -33,37 +35,10 @@ export function useMoney() {
 }
 
 export function CurrencyButton() {
-  const t = useTheme();
   const { code, rates, choose } = useContext(Context);
-  const [open, setOpen] = useState(false);
   return (
-    <>
-      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`Currency: ${rates.names[code]}. Change`}
-        style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, justifyContent: 'center' }}>
-        <Text style={{ color: t.text, fontSize: 15, fontWeight: '600' }}>{code} ▾</Text>
-      </Pressable>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
-          <Pressable onPress={() => setOpen(false)} accessibilityLabel="Close" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.5)' }} />
-          <View style={{ backgroundColor: t.card, borderRadius: 14, maxHeight: '80%', width: '100%', maxWidth: 420, alignSelf: 'center', padding: 16 }}>
-            <Text accessibilityRole="header" style={{ color: t.text, fontSize: 18, fontWeight: '700', marginBottom: 8 }}>Show prices in</Text>
-            <ScrollView>
-              {Object.keys(rates.rates).map((c) => (
-                <Pressable key={c} onPress={() => { choose(c); setOpen(false); }} accessibilityRole="button" accessibilityState={{ selected: c === code }}
-                  style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: t.line }}>
-                  <Text style={{ color: t.text, width: 56, fontWeight: '600', fontSize: 15 }}>{c}</Text>
-                  <Text style={{ color: t.text, flex: 1, fontSize: 15 }}>{rates.names[c]}</Text>
-                  <Text style={{ color: t.series, fontSize: 16 }}>{c === code ? '✓' : ''}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-            <Pressable onPress={() => setOpen(false)} accessibilityRole="button" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
-              <Text style={{ color: t.series, fontSize: 16 }}>Close</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
-    </>
+    <Picker title="Show prices in" label={code} spoken={`Currency: ${rates.names[code]}. Change`} value={code} onChange={choose}
+      options={Object.keys(rates.rates).map((c) => ({ id: c, lead: c, text: rates.names[c] }))} />
   );
 }
 
@@ -71,10 +46,11 @@ export function CurrencyButton() {
 export function RateNote() {
   const t = useTheme();
   const { code, date } = useMoney();
+  const { day } = useDates();
   if (code === 'USD') return null;
   return (
     <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18, marginBottom: 12 }}>
-      Converted from US dollars at the {date} rate, past prices included. Trends and percentages are for the dollar price.
+      Converted from US dollars at the {date ? day(date) : 'latest'} rate, past prices included. Trends and percentages are for the dollar price.
     </Text>
   );
 }

@@ -77,11 +77,14 @@ def head(id: str) -> dict:
 
 @app.get("/commodities")
 def commodities():
-    out = []
-    for id in INSTRUMENTS:
-        r = store.report(id)
+    out, found = [], reports()
+    factor = calls.correction(list(found.values()))
+    for id, i in INSTRUMENTS.items():
+        r = found.get((id, i.name))
+        top = calls.strongest(r, factor) if r else None
         s = {k: r[k] for k in ("updated", "origin", "price", "change")} | {
             "state": r["signal"]["state"], "since": r["signal"].get("since"), "young": r.get("young", False),
+            "chance_up": top[1] if top else 0.5,
             "range_20d": r["forecasts"][-1]["high"] / r["forecasts"][-1]["median"] - 1,
         } if r else None
         out.append(head(id) | {"summary": s})

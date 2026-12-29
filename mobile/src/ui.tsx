@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useTheme } from './theme';
 
 export function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -26,6 +26,52 @@ export function Foldout({ title, children }: { title: string; children: ReactNod
       </Pressable>
       {open && children}
     </View>
+  );
+}
+
+/** A panel over the page. */
+export function Sheet({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: ReactNode }) {
+  const t = useTheme();
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
+        <Pressable onPress={onClose} accessibilityLabel="Close" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.5)' }} />
+        <View style={{ backgroundColor: t.card, borderRadius: 14, maxHeight: '80%', width: '100%', maxWidth: 420, alignSelf: 'center', padding: 16 }}>
+          <Text accessibilityRole="header" style={{ color: t.text, fontSize: 18, fontWeight: '700', marginBottom: 8 }}>{title}</Text>
+          <ScrollView>{children}</ScrollView>
+          <Pressable onPress={onClose} accessibilityRole="button" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
+            <Text style={{ color: t.series, fontSize: 16 }}>Close</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** A small button that opens a list to choose from. */
+export function Picker({ title, label, spoken, options, value, onChange }: {
+  title: string; label: string; spoken: string; value: string; onChange: (v: string) => void;
+  options: { id: string; lead?: string; text: string }[];
+}) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={spoken}
+        style={{ minHeight: 44, paddingHorizontal: 12, borderRadius: 22, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, justifyContent: 'center' }}>
+        <Text style={{ color: t.text, fontSize: 15, fontWeight: '600' }}>{label} ▾</Text>
+      </Pressable>
+      <Sheet title={title} open={open} onClose={() => setOpen(false)}>
+        {options.map((o) => (
+          <Pressable key={o.id} onPress={() => { onChange(o.id); setOpen(false); }} accessibilityRole="button" accessibilityState={{ selected: o.id === value }}
+            style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: t.line }}>
+            {!!o.lead && <Text style={{ color: t.text, width: 56, fontWeight: '600', fontSize: 15 }}>{o.lead}</Text>}
+            <Text style={{ color: t.text, flex: 1, fontSize: 15 }}>{o.text}</Text>
+            <Text style={{ color: t.series, fontSize: 16 }}>{o.id === value ? '✓' : ''}</Text>
+          </Pressable>
+        ))}
+      </Sheet>
+    </>
   );
 }
 

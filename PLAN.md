@@ -95,6 +95,15 @@ Checked on the first 900 days of 14 other coins: 80% ranges held 77% / 77% / 79%
 Prices can be shown in 22 currencies. The model works in dollars; the app converts at
 the latest rate, past prices included. Riyal and dirham use their official fixed rates.
 
+## Opportunity summary and trading links (29 Dec 2026)
+Each market opens with a verdict (buy at 70% chance of rising or more, sell at 30% or
+less, otherwise wait), what 1,000 would likely become over 20 days, and where to exit.
+"In" and "Out" now show how far off each forecast was next to the margin it was allowed.
+
+Buy and Sell open that market in Coinbase, Kraken, eToro or TradingView. The page is
+public and has no login, so it holds no account keys and places no orders. Placing orders
+from inside the app would need a private server, a login and a broker's API.
+
 ## Stop-loss guide (28 Dec 2026)
 `stops.py` follows the book's plan: lose at most one "profit factor" (PF), tighten
 the stop at 0.5, 0.8, 1 and 1.2 PF of profit, then keep 40% of the best profit from

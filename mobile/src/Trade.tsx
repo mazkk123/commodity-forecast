@@ -1,0 +1,76 @@
+import { useState } from 'react';
+import { Linking, Pressable, Text, View } from 'react-native';
+import type { Report } from './api';
+import { useMoney } from './currency';
+import { pct, signed, useTheme } from './theme';
+import { Card, Sheet } from './ui';
+import { strongest, verdict } from './verdict';
+
+const COIN = 'You buy or sell the coin itself, so you can only sell what you own there.';
+const CFD = 'Usually traded as a CFD: you do not own the metal or oil, borrowed money can be involved, and losses can be fast.';
+type Venue = { app: string; url: string; note: string };
+const coinbase = (slug: string): Venue => ({ app: 'Coinbase', url: `https://www.coinbase.com/price/${slug}`, note: COIN });
+const kraken = (slug: string): Venue => ({ app: 'Kraken', url: `https://www.kraken.com/prices/${slug}`, note: COIN });
+const etoro = (slug: string): Venue => ({ app: 'eToro', url: `https://www.etoro.com/markets/${slug}`, note: CFD });
+
+// Each page was checked to exist for that market. Do not guess new ones: some sites list look-alike coins.
+const VENUES: Record<string, Venue[]> = {
+  'iron-ore': [{ app: 'TradingView', url: 'https://www.tradingview.com/symbols/COMEX-TIO1!/',
+    note: 'The everyday investment apps here do not list iron ore. This opens the futures contract, which you can only trade through a futures broker.' }],
+  copper: [etoro('copper.fut')], gold: [etoro('gold')], silver: [etoro('silver')], brent: [etoro('eurooil')], wti: [etoro('oil')],
+  bitcoin: [coinbase('bitcoin'), kraken('bitcoin')], ethereum: [coinbase('ethereum'), kraken('ethereum')],
+  bnb: [coinbase('bnb'), kraken('bnb')], solana: [coinbase('solana'), kraken('solana')], xrp: [coinbase('xrp'), kraken('xrp')],
+  cardano: [coinbase('cardano'), kraken('cardano')], dogecoin: [coinbase('dogecoin'), kraken('dogecoin')],
+  pump: [coinbase('pump-fun-solana'), kraken('pump')], litecoin: [coinbase('litecoin')],
+};
+
+/** Hands over to the user's own investment app. No account details or orders pass through here. */
+export function Trade({ id, name, r }: { id: string; name: string; r: Report }) {
+  const t = useTheme();
+  const { money } = useMoney();
+  const [side, setSide] = useState<'Buy' | 'Sell'>('Buy');
+  const [open, setOpen] = useState(false);
+  const venues = VENUES[id];
+  if (!venues) return null;
+  const body = { color: t.text, fontSize: 14, lineHeight: 20, marginBottom: 8 } as const;
+  const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
+  const up = strongest(r.forecasts).chance_up;
+  const p = r.plan;
+  // Selling a coin you own ends the trade, so there is nothing left to protect.
+  const closing = side === 'Sell' && venues.every((v) => v.note === COIN);
+  const stop = p && p.stop !== null && p.side === (side === 'Buy' ? 1 : -1) ? p.stop : null;
+  return (
+    <Card title="Buy or sell">
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {(['Buy', 'Sell'] as const).map((s) => (
+          <Pressable key={s} onPress={() => { setSide(s); setOpen(true); }} accessibilityRole="button" accessibilityLabel={`${s} ${name}`}
+            style={{ flex: 1, minHeight: 48, borderRadius: 10, borderWidth: 2, borderColor: s === 'Buy' ? t.up : t.down, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: s === 'Buy' ? t.up : t.down, fontSize: 17, fontWeight: '700' }}>{s}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={[small, { marginTop: 8 }]}>Opens {venues.map((v) => v.app).join(' or ')}. You sign in and confirm the order there.</Text>
+      <Sheet title={`${side} ${name}`} open={open} onClose={() => setOpen(false)}>
+        <Text style={body}>
+          {r.young ? 'This app has no forecast of up or down for this coin. It is too new.'
+            : verdict(up) === side ? `This app sees a possible ${side.toLowerCase()}: ${pct(up, 0)} chance of rising.`
+              : `This app does not suggest this now: ${pct(up, 0)} chance of rising.`}
+        </Text>
+        {!closing && <Text style={body}>
+          {stop !== null ? `Stop-loss to consider: ${money(stop)} (${signed(stop / r.price - 1)} from the last close). Prices there can differ slightly.`
+            : `The One-Way Formula gives no stop-loss for a ${side.toLowerCase()} right now.`}
+        </Text>}
+        {venues.map((v) => (
+          <View key={v.app} style={{ borderTopWidth: 1, borderTopColor: t.line, paddingVertical: 12 }}>
+            <Pressable onPress={() => { Linking.openURL(v.url); }} accessibilityRole="link"
+              style={{ minHeight: 48, borderRadius: 10, backgroundColor: t.series, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+              <Text style={{ color: '#ffffff', fontSize: 16, fontWeight: '600' }}>Open {v.app} ↗</Text>
+            </Pressable>
+            <Text style={small}>{v.note}</Text>
+          </View>
+        ))}
+        <Text style={small}>This app never sees your account and cannot place orders. Some markets are not offered in every country.</Text>
+      </Sheet>
+    </Card>
+  );
+}

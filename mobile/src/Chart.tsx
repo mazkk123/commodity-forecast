@@ -4,6 +4,7 @@ import Svg, { Circle, Line, Path, Text as Label } from 'react-native-svg';
 import type { Forecast, Point } from './api';
 import { horizonLabel, useTheme } from './theme';
 import { useMoney } from './currency';
+import { useDates } from './dates';
 
 const H = 220, TOP = 12, BOTTOM = 24, RIGHT = 48;
 
@@ -11,6 +12,7 @@ const H = 220, TOP = 12, BOTTOM = 24, RIGHT = 48;
 export function Chart({ history, forecasts }: { history: Point[]; forecasts: Forecast[] }) {
   const t = useTheme();
   const { money } = useMoney();
+  const { day } = useDates();
   const [width, setWidth] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const n = history.length, last = history[n - 1];
@@ -38,7 +40,7 @@ export function Chart({ history, forecasts }: { history: Point[]; forecasts: For
   const value = f ? f.median : picked !== null ? history[picked]?.close : undefined;
   const readout = f
     ? `${horizonLabel(f.h)} ahead: ${money(f.low)} to ${money(f.high)}, middle ${money(f.median)}`
-    : value !== undefined ? `${history[picked!].date}: ${money(value)}` : 'Touch the chart to read values';
+    : value !== undefined ? `${day(history[picked!].date)}: ${money(value)}` : 'Touch the chart to read values';
 
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
@@ -46,7 +48,7 @@ export function Chart({ history, forecasts }: { history: Point[]; forecasts: For
       {width > 0 && (
         <View
           accessible accessibilityRole="image"
-          accessibilityLabel={`Price chart ending ${last.date} at ${money(last.close)}. Forecast ranges are in the table below.`}
+          accessibilityLabel={`Price chart ending ${day(last.date)} at ${money(last.close)}. Forecast ranges are in the table below.`}
           onStartShouldSetResponder={() => true}
           onResponderGrant={(e) => pick(e.nativeEvent.locationX)}
           onResponderMove={(e) => pick(e.nativeEvent.locationX)}
@@ -69,8 +71,8 @@ export function Chart({ history, forecasts }: { history: Point[]; forecasts: For
                 <Circle cx={X(picked)} cy={Y(value)} r={5} fill={t.series} stroke={t.card} strokeWidth={2} />
               </>
             )}
-            <Label x={0} y={H - 6} fontSize={11} fill={t.muted}>{history[0].date}</Label>
-            <Label x={X(n - 1)} y={H - 6} fontSize={11} fill={t.muted} textAnchor="end">{last.date}</Label>
+            <Label x={0} y={H - 6} fontSize={11} fill={t.muted}>{day(history[0].date)}</Label>
+            <Label x={X(n - 1)} y={H - 6} fontSize={11} fill={t.muted} textAnchor="end">{day(last.date)}</Label>
           </Svg>
         </View>
       )}

@@ -2,12 +2,14 @@ import { Text, View } from 'react-native';
 import { type Report } from './api';
 import { pct, signed, useTheme } from './theme';
 import { useMoney } from './currency';
+import { useDates } from './dates';
 import { Card, Row } from './ui';
 
 /** Dunnigan's operating plan for the latest signal. */
 export function StopGuide({ plan: p, monthlyRoll }: { plan: NonNullable<Report['plan']>; monthlyRoll: boolean }) {
   const t = useTheme();
   const { money } = useMoney();
+  const { day } = useDates();
   const body = { color: t.text, fontSize: 14, lineHeight: 20 } as const;
   const small = { color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 8 } as const;
   const act = p.side > 0 ? 'Buy' : 'Sell';
@@ -21,11 +23,11 @@ export function StopGuide({ plan: p, monthlyRoll }: { plan: NonNullable<Report['
       )}
       {p.closed && (
         <Text style={body}>
-          The last signal hit its stop on {p.closed.date} at {money(p.closed.price)} ({signed(p.closed.result)}). Wait for the next signal.
+          The last signal hit its stop on {day(p.closed.date)} at {money(p.closed.price)} ({signed(p.closed.result)}). Wait for the next signal.
         </Text>
       )}
       <View style={{ marginTop: 8 }}>
-        <Row head cells={['Latest signal', p.date]} />
+        <Row head cells={['Latest signal', day(p.date)]} />
         <Row cells={[`${act} price`, money(p.entry)]} />
         <Row cells={['First stop', `${money(p.first_stop)} (${signed(-Math.abs(p.first_stop / p.entry - 1))})`]} />
         <Row cells={['Quick profit at', money(p.target)]} />

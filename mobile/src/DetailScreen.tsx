@@ -4,7 +4,10 @@ import { isHostedPage, load, requestRefresh, type Detail } from './api';
 import { Chart } from './Chart';
 import { Scorecard } from './Scorecard';
 import { CurrencyButton, RateNote, useMoney } from './currency';
-import { horizonLabel, pct, signed, stateLabel, trendColor, trendLabel, useTheme } from './theme';
+import { horizonLabel, pct, signed, stateLabel, trendLabel, useTheme } from './theme';
+import { DateButton, useDates } from './dates';
+import { Opportunity } from './Opportunity';
+import { Trade } from './Trade';
 import { StopGuide } from './StopGuide';
 import { Card, CheckForUpdate, Foldout, Row } from './ui';
 
@@ -17,6 +20,7 @@ const PATTERNS: Record<string, string> = {
 export function DetailScreen({ id, onBack }: { id: string; onBack: () => void }) {
   const t = useTheme();
   const { money, unit } = useMoney();
+  const { day, moment } = useDates();
   const [d, setD] = useState<Detail | null>(null);
   const [notice, setNotice] = useState('');
   const [pulling, setPulling] = useState(false);
@@ -54,8 +58,6 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
   const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
   const r = d?.report;
   const anyEdge = r?.backtest.some((b) => b.beats_random_walk);
-  const far = r?.forecasts[r.forecasts.length - 1]!;
-  const farTest = r?.backtest[r.backtest.length - 1]!;
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' }}
@@ -64,7 +66,7 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
         <Pressable onPress={onBack} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
           <Text style={{ color: t.series, fontSize: 16 }}>‹ All markets</Text>
         </Pressable>
-        <CurrencyButton />
+        <View style={{ flexDirection: 'row', gap: 8 }}><DateButton /><CurrencyButton /></View>
       </View>
       {!!notice && <Text style={[small, { marginBottom: 12 }]}>{notice}</Text>}
       {!d && !notice && <ActivityIndicator />}
@@ -76,32 +78,13 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
             {money(r.price)} <Text style={{ fontSize: 15, color: t.muted, fontWeight: '400' }}>{unit(d.unit)}  {signed(r.change)}</Text>
           </Text>
           <Text style={[small, { marginBottom: 12 }]}>
-            {d.note}. Close of {r.origin}{r.live ? `; live ${money(r.live.price)}` : ''}
+            {d.note}. Close of {day(r.origin)}{r.live ? `; live ${money(r.live.price)}` : ''}
           </Text>
 
           <RateNote />
 
-          <Card title="At a glance">
-            <Text style={{ color: trendColor(t, r.signal.state), fontSize: 22, fontWeight: '700' }}>{trendLabel(r.signal.state)}</Text>
-            {!!r.signal.since && <Text style={small}>Since {r.signal.since}</Text>}
-            {!!r.signal.prelim && (
-              <Text style={[body, { marginTop: 4 }]}>Early warning: it may be turning {r.signal.prelim > 0 ? 'up' : 'down'}, not confirmed yet.</Text>
-            )}
-            <View style={{ marginTop: 8 }}>
-              <Row head cells={['Likely price in', horizonLabel(far.h)]} />
-              <Row cells={['Between', `${money(far.low)} and ${money(far.high)}`]} />
-              {!!r.plan && <Row cells={[`Stop-loss for a ${r.plan.side > 0 ? 'buy' : 'sell'}`, r.plan.stop !== null ? money(r.plan.stop) : 'No open trade']} />}
-              <Row cells={['Can we say up or down?', r.young ? 'No, too new' : anyEdge ? 'Slightly' : 'Not reliably']} />
-            </View>
-            <Text style={[small, { marginTop: 8 }]}>
-              In past tests the price ended inside this range {pct(farTest.band_coverage, 0)} of the time. The trend says where the price has been going, not where it will go.
-            </Text>
-            {r.young && (
-              <Text style={[body, { marginTop: 8 }]}>
-                Only {r.days} days of prices exist, so this market is less tested than the others, and new coins can lose most of their value quickly.
-              </Text>
-            )}
-          </Card>
+          <Opportunity r={r} />
+          <Trade id={d.id} name={d.name} r={r} />
 
           <Card title="Price and 80% forecast range">
             <Chart history={r.history} forecasts={r.forecasts} />
@@ -111,11 +94,12 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
               </Text>
             )}
             <View style={{ marginTop: 12 }}>
-              <Row head cells={[d.note.includes('every day') ? 'Days ahead' : 'Trading days', 'Low', 'High', 'Chance up']} />
+              <Row head cells={[d.note.includes('every day') ? 'Days ahead' : 'Trading days', 'Low', 'High', 'Chance of rising']} />
               {r.forecasts.map((f) => (
-                <Row key={f.h} cells={[horizonLabel(f.h), money(f.low), money(f.high), pct(f.chance_up, 0)]} />
+                <Row key={f.h} cells={[horizonLabel(f.h), money(f.low), money(f.high), r.young ? 'Too new' : pct(f.chance_up, 0)]} />
               ))}
             </View>
+            <Text style={[small, { marginTop: 8 }]}>50% is a coin flip. The app calls a buy at 70% or more and a sell at 30% or less.</Text>
           </Card>
 
           {!!r.plan && <StopGuide plan={r.plan} monthlyRoll={d.monthly_roll} />}
@@ -132,9 +116,9 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
               <Text style={body}>Early warning: the trend may be turning {r.signal.prelim > 0 ? 'up' : 'down'}, not confirmed yet.</Text>
             )}
             <View style={{ marginTop: 8 }}>
-              <Row head cells={['Date (y-m-d)', 'Signal', 'Type', 'Pattern']} />
+              <Row head cells={['Date', 'Signal', 'Type', 'Pattern']} />
               {r.signal.events.map((e) => (
-                <Row key={e.date} cells={[e.date.slice(2), stateLabel(e.state), e.event, PATTERNS[e.setup] ?? '–']} />
+                <Row key={e.date} cells={[day(e.date), stateLabel(e.state), e.event, PATTERNS[e.setup] ?? '–']} />
               ))}
             </View>
           </Card>
@@ -201,7 +185,7 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: () => void })
             </Pressable>
           )}
           <Text style={[small, { marginTop: 12 }]}>
-            Trained {new Date(r.updated).toLocaleString()} on {r.days.toLocaleString()} days ({r.added} new, {r.revised} revised).
+            Trained {moment(r.updated)} on {r.days.toLocaleString()} days ({r.added} new, {r.revised} revised).
             {isHostedPage ? ' ' : ' Retrains daily. '}Not financial advice.
           </Text>
         </>

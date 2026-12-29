@@ -5,6 +5,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { isHostedPage, load, type Call, type Calls, type Item } from './src/api';
 import { DetailScreen } from './src/DetailScreen';
 import { CurrencyButton, CurrencyProvider, RateNote, useMoney } from './src/currency';
+import { DateButton, DatesProvider, useDates } from './src/dates';
+import { verdict } from './src/verdict';
 import { horizonLabel, pct, signed, trendColor, trendLabel, useTheme } from './src/theme';
 import { Card, CheckForUpdate, Chips } from './src/ui';
 
@@ -48,6 +50,7 @@ function ListScreen({ onOpen, trend, setTrend, kind, setKind }: {
 }) {
   const t = useTheme();
   const { money, unit } = useMoney();
+  const { day } = useDates();
   const [items, setItems] = useState<Item[]>([]);
   const [calls, setCalls] = useState<Calls | null>(null);
   const [notice, setNotice] = useState('');
@@ -84,7 +87,7 @@ function ListScreen({ onOpen, trend, setTrend, kind, setKind }: {
         <View style={{ marginBottom: 12 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text accessibilityRole="header" style={{ color: t.text, fontSize: 28, fontWeight: '700' }}>Markets</Text>
-            <CurrencyButton />
+            <View style={{ flexDirection: 'row', gap: 8 }}><DateButton /><CurrencyButton /></View>
           </View>
           {!!notice && <Text style={{ color: t.muted, fontSize: 14, marginTop: 4 }}>{notice}</Text>}
           <View style={{ height: 12 }} />
@@ -105,7 +108,10 @@ function ListScreen({ onOpen, trend, setTrend, kind, setKind }: {
             {i.summary ? (
               <>
                 <Text style={{ color: trendColor(t, i.summary.state), fontSize: 15, fontWeight: '600', marginTop: 4 }}>{trendLabel(i.summary.state)}</Text>
-                {!!i.summary.since && <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>since {i.summary.since}{i.summary.young ? ' · new coin' : ''}</Text>}
+                {!!i.summary.since && <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>since {day(i.summary.since)}</Text>}
+                <Text style={{ color: t.text, fontSize: 14, marginTop: 6 }}>
+                  {i.summary.young ? 'Wait · too new to judge' : `${verdict(i.summary.chance_up)} · ${pct(i.summary.chance_up, 0)} chance of rising`}
+                </Text>
               </>
             ) : (
               <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>{i.refreshing ? 'Fetching and training…' : i.error ?? 'Waiting for first update'}</Text>
@@ -116,6 +122,7 @@ function ListScreen({ onOpen, trend, setTrend, kind, setKind }: {
               <Text style={{ color: t.text, fontSize: 17, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{money(i.summary.price)}</Text>
               <Text style={{ color: t.muted, fontSize: 13, marginTop: 4 }}>{unit(i.unit)}</Text>
               <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>{signed(i.summary.change)} last day</Text>
+              <Text style={{ color: t.muted, fontSize: 13, marginTop: 6 }}>±{pct(i.summary.range_20d, 0)} in 20 days</Text>
             </View>
           )}
         </Pressable>
@@ -143,10 +150,10 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
         <StatusBar style="auto" />
-        <CurrencyProvider>
+        <DatesProvider><CurrencyProvider>
           {open ? <DetailScreen id={open} onBack={() => setOpen(null)} />
             : <ListScreen onOpen={setOpen} trend={trend} setTrend={setTrend} kind={kind} setKind={setKind} />}
-        </CurrencyProvider>
+        </CurrencyProvider></DatesProvider>
       </SafeAreaView>
     </SafeAreaProvider>
   );

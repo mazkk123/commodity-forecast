@@ -31,15 +31,20 @@ def corrected(raw_up: float, factor: float) -> float:
     return 1 / (1 + math.exp(-factor * _logit(raw_up)))
 
 
+def strongest(r: dict, factor: float) -> tuple[int, float] | None:
+    """(horizon, corrected chance of rising) where the chance is furthest from 50%."""
+    options = [(f["h"], corrected(f["raw_up"], factor)) for f in r["forecasts"] if "raw_up" in f]
+    return max(options, key=lambda o: abs(o[1] - 0.5)) if options else None
+
+
 def summary(markets: dict[str, dict]) -> dict:
     """markets: name -> report. Best horizon per market, strongest first."""
     factor = correction(list(markets.values()))
     best = []
     for (id, name), r in markets.items():
-        options = [(f["h"], corrected(f["raw_up"], factor)) for f in r["forecasts"] if "raw_up" in f]
-        if not options:
+        if not (top := strongest(r, factor)):
             continue
-        h, up = max(options, key=lambda o: abs(o[1] - 0.5))
+        h, up = top
         if abs(up - 0.5) >= 0.005:
             best.append({"id": id, "name": name, "h": h, "side": "buy" if up > 0.5 else "sell",
                          "chance": max(up, 1 - up)})

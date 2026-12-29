@@ -15,7 +15,7 @@ export type Head = {
 };
 export type Item = Head & {
   summary: { updated: string; origin: string; price: number; change: number; state: number;
-    range_20d: number; since: string | null; young: boolean;
+    range_20d: number; chance_up: number; since: string | null; young: boolean;
   } | null;
 };
 export type Forecast = { h: number; price: number; median: number; low: number; high: number; trust: number; chance_up: number };
