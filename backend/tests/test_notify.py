@@ -72,3 +72,18 @@ def test_push_is_encrypted_and_signed_with_the_code_s_key(monkeypatch):
     token = {k.lower(): v for k, v in got["headers"].items()}["authorization"].split("t=")[1].split(",")[0]
     claims = json.loads(base64.urlsafe_b64decode(token.split(".")[1] + "=="))
     assert claims["aud"] == "https://web.push.apple.com" and claims["sub"] == "https://name.github.io"
+
+
+def test_with_no_phone_set_up_the_owner_is_mentioned_on_github(monkeypatch):
+    ran = []
+    monkeypatch.setattr(notify.subprocess, "run", lambda cmd, **k: ran.append(cmd) or type("R", (), {"stdout": "https://github.com/me/app/issues/7\n"})())
+    monkeypatch.setenv("GITHUB_REPOSITORY", "me/app")
+    for n in notify.PHONES:
+        monkeypatch.delenv(n, raising=False)
+    found = notify.changes(BEFORE, AFTER)
+    assert notify.send([c for c in found if c["id"] == "gold"], "https://p/") and not ran       # stocks only, unless told otherwise
+    assert notify.send([c for c in found if c["id"] != "nike"], "https://p/")
+    made, closed = ran
+    assert made[made.index("--title") + 1] == "▲ Tesla: new uptrend"
+    assert made[-1].startswith("@me ") and "(https://p/#tesla)" in made[-1]
+    assert closed == ["gh", "issue", "close", "https://github.com/me/app/issues/7"]

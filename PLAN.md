@@ -191,7 +191,8 @@ It has no part in Buy/Sell/Wait.
 ## Trend alerts (30 Dec 2026)
 - After the nightly page goes up, `notify.py` compares its One-Way trends with the page it replaced and sends each phone at most one message.
   One-Way was chosen because it changes 8 times a year per market; over two years all 57 gave about 440 changes a year, on about 200 nights.
-- There is no server: the phone makes its own signing key, and its address, key and choice of markets are kept as a repository secret.
+- By default the alert is a GitHub issue mentioning the owner, closed at once, so there is nothing to set up but the GitHub app.
+- For alerts from the app itself there is no server: the phone makes its own signing key, and its address, key and choice of markets are kept as a repository secret.
   So a changed choice or list needs a new code.
 
 ## 57 markets and a layout like an exchange (29 Dec 2026)

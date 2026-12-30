@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  issues: write    # how trend alerts reach the owner
   pages: write
   id-token: write
 concurrency: daily-forecast
@@ -53,5 +54,7 @@ jobs:
         working-directory: backend
         continue-on-error: true    # the page is already up
         env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_ABOUT: stock    # or commodity, crypto, all
           NOTIFY: ${{ secrets.NOTIFY }}
           NOTIFY_2: ${{ secrets.NOTIFY_2 }}

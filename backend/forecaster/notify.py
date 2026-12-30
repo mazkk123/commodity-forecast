@@ -1,10 +1,14 @@
-"""Tell a phone when a market's One-Way trend has changed.
+"""Tell the owner when a market's One-Way trend has changed.
 
     python -m forecaster.notify before.json after.json https://the-page/
     python -m forecaster.notify --test https://the-page/
 
-before.json and after.json are the published forecasts.json of the last run and this one. Each phone is an environment
-variable, NOTIFY or NOTIFY_2, holding the code the page's Alerts screen makes. A code can only be used to send that
+before.json and after.json are the published forecasts.json of the last run and this one.
+
+With nothing set up, a GitHub issue that mentions the repository's owner is made and closed again: the GitHub app shows it
+as a notification. ALERT_ABOUT says which markets: stock (the default), commodity, crypto or all.
+
+A phone can get them from this app itself instead. It is then an environment variable, NOTIFY or NOTIFY_2, holding the code the page's Alerts screen makes. A code can only be used to send that
 phone a notification. Never print one, nor an error's text: it can hold the phone's address.
 """
 from __future__ import annotations
@@ -12,6 +16,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -60,11 +65,31 @@ def push(phone: dict, note: dict, page: str) -> None:
     webpush(phone["sub"], json.dumps(note), vapid_private_key=phone["key"], vapid_claims={"sub": site}, ttl=24 * 3600, timeout=20)
 
 
+def mention(note: dict, page: str) -> None:
+    repo = os.environ["GITHUB_REPOSITORY"]
+    text = f"@{repo.split('/')[0]} {note['body']}\n\n[Open the app]({page}{'#' + note['open'] if note['open'] else ''})"
+    made = subprocess.run(["gh", "issue", "create", "-R", repo, "--title", note["title"], "--body", text], check=True, capture_output=True, text=True)
+    subprocess.run(["gh", "issue", "close", made.stdout.strip().splitlines()[-1]], check=True, capture_output=True)      # nothing to do about it
+
+
+TEST = {"title": "Alerts are working", "body": "You will hear from this app when a trend changes.", "open": ""}
+
+
 def send(found: list[dict] | None, page: str) -> bool:
     """found: the changes, or None for a test message. False if a phone could not be reached."""
     ok, codes = True, {n: os.environ[n] for n in PHONES if os.environ.get(n, "").strip()}
     if not codes:
-        print("No phone is set up for alerts.")
+        want = os.environ.get("ALERT_ABOUT", "stock")
+        mine = [] if found is None else [c for c in found if want in ("all", c["kind"])]
+        if found is not None and not mine:
+            print("Nothing changed.")
+            return True
+        try:
+            mention(message(mine) if mine else TEST, page)
+            print("Sent on GitHub.")
+        except (subprocess.CalledProcessError, OSError, KeyError) as e:
+            print(f"::warning::The alert could not be made on GitHub: {(getattr(e, 'stderr', '') or type(e).__name__).strip()[:200]}")
+            return False
     for name, code in codes.items():
         try:
             phone = read(code)
@@ -76,7 +101,7 @@ def send(found: list[dict] | None, page: str) -> bool:
         if found is not None and not mine:
             print(f"{name}: nothing changed.")
             continue
-        note = message(mine) if mine else {"title": "Alerts are working", "body": "You will hear from this app when a trend changes.", "open": ""}
+        note = message(mine) if mine else TEST
         try:
             push(phone, note, page)
             print(f"{name}: sent.")
@@ -90,8 +115,7 @@ def send(found: list[dict] | None, page: str) -> bool:
 
 def main(args: list[str]) -> None:
     if args[0] == "--test":
-        has = any(os.environ.get(n, "").strip() for n in PHONES)
-        sys.exit(0 if send(None, args[1]) and has else 1)
+        sys.exit(0 if send(None, args[1]) else 1)
     try:
         before = json.loads(Path(args[0]).read_text())["/commodities"]
     except (OSError, ValueError, KeyError):

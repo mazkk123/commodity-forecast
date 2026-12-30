@@ -9,6 +9,7 @@ import { Chips, Group, Sheet } from './ui';
 type Want = 'stock' | 'mine' | 'all';
 type Saved = { key: string; want: Want };
 const KEY = 'alerts';
+const GITHUB_APP = 'https://apps.apple.com/app/github/id1477376905';
 const SECRET_PAGE = 'https://github.com/mazkk123/commodity-forecast/settings/secrets/actions/new';
 
 const able = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -28,6 +29,7 @@ export function Alerts() {
   const t = useTheme();
   const { ids } = useFavourites();
   const [open, setOpen] = useState(false);
+  const [more, setMore] = useState(false);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [want, setWant] = useState<Want>('stock');
   const [busy, setBusy] = useState(false);
@@ -86,8 +88,14 @@ export function Alerts() {
         <Text style={{ fontSize: 18 }}>🔔</Text>
       </Pressable>
       <Sheet title="Trend alerts" open={open} onClose={() => setOpen(false)}>
-        <Text style={body}>Get a notification when a market’s One-Way trend turns up or down. It is checked once a day, after the nightly update.</Text>
-        {!able() ? (
+        <Text style={body}>Get a notification when a stock’s One-Way trend turns up or down. It is checked once a day, after the nightly update.</Text>
+        <Text style={body}>1. Install the free GitHub app.{'\n'}2. Sign in with the account that owns this page.{'\n'}3. Allow notifications when it asks.</Text>
+        {button('Get the GitHub app', () => { Linking.openURL(GITHUB_APP); })}
+        <Text style={small}>That is all: each alert comes as a mention on GitHub.</Text>
+        <Pressable onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text style={{ color: t.series, fontSize: 15 }}>{more ? 'Hide the other way' : 'Other way: from this app, with a code'}</Text>
+        </Pressable>
+        {more && (!able() ? (
           <Text style={body}>On an iPhone or iPad this only works from the Home Screen: in Safari tap Share, then Add to Home Screen. Open the app from its new icon and tap 🔔 again. It needs iOS 16.4 or newer.</Text>
         ) : (
           <>
@@ -106,7 +114,7 @@ export function Alerts() {
               </>
             )}
           </>
-        )}
+        ))}
         {!!problem && <Text accessibilityRole="alert" style={[body, { color: t.down }]}>{problem}</Text>}
         <Text style={small}>A trend shows where the price has been going. It does not predict what comes next.</Text>
       </Sheet>

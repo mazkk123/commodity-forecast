@@ -20,9 +20,12 @@ yours has to stay on. A Pages site is readable by anyone with the address.
 On the same Wi-Fi, open the printed address in Safari, tap Share, then
 Add to Home Screen. The app needs the server to be reachable to open.
 
-## Trend alerts on an iPhone (iOS 16.4 or newer)
-Open the app from its Home Screen icon, tap 🔔 and follow the steps. The code it makes is saved as the repository secret `NOTIFY`
-(`NOTIFY_2` for a second device). Then run **Actions > Test alert** to check it. Alerts go out after the nightly update.
+## Trend alerts on an iPhone
+Install the GitHub app, sign in as the owner of this repository and allow notifications. When a stock's trend changes, the nightly
+update mentions you in an issue, which it closes again. Run **Actions > Test alert** to check it. `ALERT_ABOUT` in `daily.yml` chooses the markets.
+
+The 🔔 screen also offers alerts from the app itself (iOS 16.4 or newer), using a code saved as the repository secret `NOTIFY`
+(`NOTIFY_2` for a second device). They then replace the mentions.
 
 ## Change or build the app (needs Node)
     cd mobile && npm install
