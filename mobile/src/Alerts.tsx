@@ -9,7 +9,7 @@ import { Chips, Group, Sheet } from './ui';
 type Want = 'stock' | 'mine' | 'all';
 type Saved = { key: string; want: Want };
 const KEY = 'alerts';
-const GITHUB_APP = 'https://apps.apple.com/app/github/id1477376905';
+const GITHUB_APP = 'https://github.com/mobile';
 const SECRET_PAGE = 'https://github.com/mazkk123/commodity-forecast/settings/secrets/actions/new';
 
 const able = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
