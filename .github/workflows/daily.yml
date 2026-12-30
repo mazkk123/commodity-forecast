@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 60
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.again.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,6 +41,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true    # GitHub sometimes says "try again later", so do
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 90
+      - id: again
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
       - name: Alert phones about changed trends
         run: python -m forecaster.notify ../before.json ../site/forecasts.json "${{ steps.pages.outputs.base_url }}/"
