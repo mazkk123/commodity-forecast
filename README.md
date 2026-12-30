@@ -20,6 +20,10 @@ yours has to stay on. A Pages site is readable by anyone with the address.
 On the same Wi-Fi, open the printed address in Safari, tap Share, then
 Add to Home Screen. The app needs the server to be reachable to open.
 
+## Trend alerts on an iPhone (iOS 16.4 or newer)
+Open the app from its Home Screen icon, tap 🔔 and follow the steps. The code it makes is saved as the repository secret `NOTIFY`
+(`NOTIFY_2` for a second device). Then run **Actions > Test alert** to check it. Alerts go out after the nightly update.
+
 ## Change or build the app (needs Node)
     cd mobile && npm install
     npx expo export --platform web      # rebuild the home-screen version

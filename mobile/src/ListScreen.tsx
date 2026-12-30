@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { load, type Call, type Calls, type Index, type Item, type Span, type Strategy } from './api';
+import { Alerts } from './Alerts';
 import { RateNote, useMoney } from './currency';
 import { useFavourites } from './favourites';
 import { FormulaSwitch, NAMES, SPANS, SpanSwitch, STRATEGIES, useFormula, type Shown } from './formula';
@@ -206,6 +207,7 @@ export function ListScreen({ onOpen, chosen, filters, setFilters }: { onOpen: (i
         <TextInput value={find} onChangeText={(v) => set({ find: v })} placeholder="Search name or symbol" placeholderTextColor={t.muted} accessibilityLabel="Search markets"
           autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing"
           style={{ flex: 1, minWidth: 0, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, color: t.text, fontSize: 16, paddingHorizontal: 14 }} />
+        <Alerts />
         <Settings label={trend === 'all' ? 'Filters' : 'Filters · 1'} title="Filters and settings">
           <Group title="Strategy"><FormulaSwitch onChange={() => set({ trend: 'all' })} /></Group>
           <Group title={shown === 'all' ? 'Trend, where all three agree' : 'Trend'}>

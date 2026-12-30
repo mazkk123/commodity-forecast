@@ -90,7 +90,7 @@ def main(out: str, refresh: bool = True) -> None:
     (target / "markets").mkdir(exist_ok=True)                   # each market's own page, loaded when it is opened
     for id in INSTRUMENTS:
         (target / "markets" / f"{id}.json").write_text(json.dumps(api.commodity(id)))
-    for name in ("apple-touch-icon.png", "icon-512.png", "favicon.ico"):
+    for name in ("apple-touch-icon.png", "icon-512.png", "favicon.ico", "sw.js"):
         (target / name).write_bytes((dist / name).read_bytes())
     manifest = json.loads((dist / "manifest.json").read_text())
     manifest["start_url"] = "./"

@@ -1,0 +1,16 @@
+# Sends a test notification to the phones that are set up. Run it by hand after saving a code from the Alerts screen.
+name: Test alert
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pywebpush && python3 -m forecaster.notify --test "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+        working-directory: backend
+        env:
+          NOTIFY: ${{ secrets.NOTIFY }}
+          NOTIFY_2: ${{ secrets.NOTIFY_2 }}

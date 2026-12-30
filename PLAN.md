@@ -188,6 +188,12 @@ It has no part in Buy/Sell/Wait.
 - **Product launches: not tested.** No list of past launch dates.
 - **EA** left the stock market on 4 August 2026. Tencent and Nintendo use their US dollar shares.
 
+## Trend alerts (30 Dec 2026)
+- After the nightly page goes up, `notify.py` compares its One-Way trends with the page it replaced and sends each phone at most one message.
+  One-Way was chosen because it changes 8 times a year per market; over two years all 57 gave about 440 changes a year, on about 200 nights.
+- There is no server: the phone makes its own signing key, and its address, key and choice of markets are kept as a repository secret.
+  So a changed choice or list needs a new code.
+
 ## 57 markets and a layout like an exchange (29 Dec 2026)
 - **List:** one row per market (name, symbol, what the strategies say, 30-day line, price, coloured change), grouped by sector, with
   sorting, a saved list, symbol search and a strip of indexes. From 1,000 points wide the list and the open market sit side by side.

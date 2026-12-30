@@ -35,7 +35,17 @@ jobs:
       - run: pip install -r requirements.txt && python -m forecaster.publish ../site
         working-directory: backend
       - uses: actions/configure-pages@v5
+        id: pages
+      - name: Keep the current page's forecasts, to see which trends changed
+        run: curl -sfL --retry 3 "${{ steps.pages.outputs.base_url }}/forecasts.json?run=${{ github.run_id }}" -o before.json || true
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
       - id: deploy
         uses: actions/deploy-pages@v4
+      - name: Alert phones about changed trends
+        run: python -m forecaster.notify ../before.json ../site/forecasts.json "${{ steps.pages.outputs.base_url }}/"
+        working-directory: backend
+        continue-on-error: true    # the page is already up
+        env:
+          NOTIFY: ${{ secrets.NOTIFY }}
+          NOTIFY_2: ${{ secrets.NOTIFY_2 }}

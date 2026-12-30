@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { BackHandler, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Platform, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { CurrencyProvider } from './src/currency';
 import { DatesProvider } from './src/dates';
@@ -27,6 +27,17 @@ export default function App() {
     });
     return () => sub.remove();
   }, [open]);
+
+  // A tapped alert names the market to open
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const show = (id: unknown) => { if (typeof id === 'string' && /^[a-z0-9-]+$/.test(id)) setOpen(id); };
+    show(window.location.hash.slice(1));
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    const heard = (e: MessageEvent) => show(e.data?.open);
+    navigator.serviceWorker?.addEventListener('message', heard);
+    return () => navigator.serviceWorker?.removeEventListener('message', heard);
+  }, []);
 
   const list = <ListScreen onOpen={setOpen} chosen={wide ? seen : null} filters={filters} setFilters={setFilters} />;
   const market = seen && <DetailScreen key={seen} id={seen} onBack={wide ? null : () => setOpen(null)} />;

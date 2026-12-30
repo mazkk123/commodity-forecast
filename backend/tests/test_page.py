@@ -35,7 +35,7 @@ def test_published_page_holds_the_list_and_each_market_its_own_file(tmp_path, mo
     (dist / "_expo" / "a.js").write_text("app()")
     (dist / "index.html").write_text('<title>x</title><script src="/_expo/a.js" defer></script>')
     (dist / "manifest.json").write_text('{"icons": [{}]}')
-    for n in ("apple-touch-icon.png", "icon-512.png", "favicon.ico"):
+    for n in ("apple-touch-icon.png", "icon-512.png", "favicon.ico", "sw.js"):
         (dist / n).write_bytes(b"")
     monkeypatch.setattr(publish, "__file__", str(tmp_path / "backend" / "forecaster" / "publish.py"))
     monkeypatch.setattr(api, "store", Store(str(tmp_path / "t.db")))
