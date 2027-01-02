@@ -37,7 +37,7 @@ def test_outlook_uses_only_the_past():
     assert len(a["days"]) == len(a["julia"]["fit"]) == len(a["mandelbrot"]["fit"]) == m.FIT and set(a["spans"]) == {"month", "two"}
     later = np.r_[x, x[-1] + np.cumsum(np.full(42, 0.05))]
     for s in a["spans"].values():
-        assert s["agree"]["n"] <= s["n"] and len(s["oneway"]["recent"]) == outlook.RECENT
+        assert len(s["real"]) == s["n"] and all(len(s[k]["votes"]) == s["n"] for k in ("oneway", "mandelbrot", "julia")) and len(s["oneway"]["recent"]) == outlook.RECENT
         f = s["mandelbrot"]
         assert len(f["path"]) == len(f["before"]) == s["h"] and s["low"] < np.exp(x[-1]) < s["high"]
         assert abs(f["path"][-1] / np.exp(x[-1]) - 1 - f["move"]) < 1e-9 and f["state"] == m.state_of(f["move"])
@@ -48,6 +48,32 @@ def test_outlook_uses_only_the_past():
         assert np.allclose(same["mandelbrot"]["before"], f["path"])
         assert abs(same["oneway"]["before"] / (np.exp(x[-1]) * (1 + s["oneway"]["move"])) - 1) < 1e-9
     assert outlook.report(bars(x[:300]), state[:300], False) is None
+
+
+def test_strategies_retrain_on_the_first_bar_of_a_period():
+    days = pd.bdate_range("2024-12-30", "2025-04-02").strftime("%Y-%m-%d")      # Monday to Wednesday
+    first = lambda every: [days[i] for i in np.unique(outlook.trained_on(days, every))]
+    assert first("month") == ["2024-12-30", "2025-01-01", "2025-02-03", "2025-03-03", "2025-04-01"]
+    assert first("quarter") == ["2024-12-30", "2025-01-01", "2025-04-01"]
+    assert first("week")[:3] == ["2024-12-30", "2025-01-06", "2025-01-13"]
+    assert (outlook.trained_on(days, "day") == np.arange(len(days))).all()
+
+
+def test_between_retrainings_the_old_path_runs_on():
+    x = 4 + np.cumsum(np.random.default_rng(5).normal(0, 0.01, 480))
+    b, state = bars(x), np.tile(np.r_[np.ones(30), -np.ones(30)], 8)
+    o = outlook.report(b, state, False)
+    for every, r in o["every"].items():
+        a = b.index.get_loc(r["trained"])
+        assert a == outlook.trained_on(b.index, every)[-1] and r["next"] > b.index[-1]
+        curve, c = m.match(x[a - m.FIT + 1: a + 1], 120)        # only prices up to that day
+        gone = len(x) - 1 - a
+        said = r["spans"]["month"]["mandelbrot"]
+        assert r["mandelbrot"]["c"] == [c.real, c.imag]
+        assert np.allclose(r["mandelbrot"]["fit"], np.exp(curve[gone: gone + m.FIT]))
+        assert abs(np.log1p(said["move"]) - (curve[gone + m.FIT - 1 + 21] - curve[gone + m.FIT - 1])) < 1e-9
+        # The rules for up and down are the book's: retraining cannot change them
+        assert r["spans"]["month"]["oneway"]["votes"] == o["spans"]["month"]["oneway"]["votes"]
 
 
 def test_julia_finds_a_start_inside_its_set_and_chooses_c_from_the_past():

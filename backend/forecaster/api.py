@@ -78,6 +78,10 @@ def head(id: str) -> dict:
             "refreshing": id in _running, "error": _errors.get(id)}
 
 
+def short(span: dict) -> dict:
+    return {f: {n: span[f][n] for n in ("state", "move", "right")} for f in FORMULAS}
+
+
 @app.get("/commodities")
 def commodities():
     out, found = [], reports()
@@ -90,7 +94,7 @@ def commodities():
             "chance_up": top[1] if top else 0.5,
             "range_20d": r["forecasts"][-1]["high"] / r["forecasts"][-1]["median"] - 1,
             "recent": [d["close"] for d in o["days"][-30:]] if (o := r["outlook"]) else [],
-            "spans": {k: {"range": s["high"] / r["price"] - 1} | {f: {n: s[f][n] for n in ("state", "move", "right")} for f in FORMULAS}
+            "spans": {k: {"range": s["high"] / r["price"] - 1, "every": {e: short(v["spans"][k]) for e, v in o.get("every", {}).items()}} | short(s)
                       for k, s in o["spans"].items()} if o else {},
         } if r else None
         out.append(head(id) | {"summary": s})

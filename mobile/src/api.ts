@@ -16,10 +16,11 @@ export type Head = {
 /** How far ahead to look: 30 days or 2 months. */
 export type Span = 'month' | 'two';
 export type Strategy = 'oneway' | 'mandelbrot' | 'julia';
+type Said3 = { state: number; move: number; right: number | null };
 export type Item = Head & {
   summary: { updated: string; origin: string; price: number; change: number; state: number;
     range_20d: number; chance_up: number; recent?: number[];
-    spans?: Partial<Record<Span, { range: number } & Record<Strategy, { state: number; move: number; right: number | null }>>>; since: string | null; young: boolean;
+    spans?: Partial<Record<Span, { range: number } & Record<Strategy, Said3> & { every?: Record<Exclude<Every, 'day'>, Record<Strategy, Said3>> }>>; since: string | null; young: boolean;
   } | null;
 };
 export type Forecast = { h: number; price: number; median: number; low: number; high: number; trust: number; chance_up: number; within?: Record<string, number> };
@@ -34,18 +35,20 @@ export type Backtest = {
 export type Index = { id: string; name: string; origin: string; price: number; change: number };
 export type Rates = { date: string | null; rates: Record<string, number>; names: Record<string, string> };
 export type Point = { date: string; close: number };
-type Said = { state: number; move: number; right: number | null; luck?: number | null; miss: number; runs: number[];
+/** `votes`: one sign for each test day, as in `real` on the span. */
+type Said = { votes: string; state: number; move: number; right: number | null; luck?: number | null; miss: number; runs: number[];
   recent: { date: string; forecast: number; actual: number; right: boolean | null }[] };
 type Curve = Said & { before: number[]; path: number[]; stops: Stops };
 export type Stops = {
   side: number; entry: number; fixed: number | null; predicted: { day: number; price: number }[];
   past: { n: number; fixed?: StopResult; predicted?: StopResult; none?: StopResult };
 };
-/** Every strategy over one span. `before` is what each said one span ago; `agree` counts days when all pointed one way. */
+/** Every strategy over one span. `before` is what each said one span ago; `real` is which way the price really went. */
 export type SpanReport = {
   h: number; end: string; since: string; n: number; low: number; high: number; held: number | null; no_change: number; hold: number;
-  oneway: Said & { before: number }; mandelbrot: Curve; julia: Curve; agree: { n: number; right: number | null };
-};
+  real: string;
+} & Strategies;
+type Strategies = { oneway: Said & { before: number }; mandelbrot: Curve; julia: Curve };
 /** Coins only: what the US dollar's last three months say about the next nine weeks. */
 export type DollarCall = {
   state: number; change: number; origin: string; end: string;
@@ -53,7 +56,13 @@ export type DollarCall = {
   live: { since: string | null; made: number; n: number; right: number | null; first_due: string | null };
 };
 export type Pair = [number, number];
-export type Outlook = { days: Point[]; mandelbrot: { c: Pair; fit: number[] }; julia: { c: Pair; start: Pair; fit: number[] }; spans: Record<Span, SpanReport> };
+/** How often a strategy is retrained. */
+export type Every = 'day' | 'week' | 'month' | 'quarter';
+/** `next` is the first day of the next period; null when retrained daily. */
+type Formulas = { trained: string; next: string | null; mandelbrot: { c: Pair; fit: number[] }; julia: { c: Pair; start: Pair; fit: number[] } };
+/** The top level is daily retraining, `every` what the other choices change. */
+export type Outlook = { days: Point[]; spans: Record<Span, SpanReport>;
+  every: Record<Exclude<Every, 'day'>, Formulas & { spans: Record<Span, Strategies> }> } & Formulas;
 export type Live = { checked: number; prices: Record<string, { price: number; time: number }> };
 export type StopResult = { won: number; average: number; worst: number };
 export type Report = {

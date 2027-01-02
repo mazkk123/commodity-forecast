@@ -9,7 +9,7 @@ import { useDates } from './dates';
 import { RefreshLine, useLatest, useLive } from './live';
 import { Settings } from './Settings';
 import { Margins, Opportunity } from './Opportunity';
-import { FormulaSwitch, NAMES, SpanSwitch, useFormula } from './formula';
+import { FormulaSwitch, NAMES, RetrainChoice, retrained, SpanSwitch, useFormula } from './formula';
 import { KeyFigures, PriceChart } from './PriceChart';
 import { Star } from './favourites';
 import { Finished, StopTable, Thousand } from './Results';
@@ -60,7 +60,7 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: (() => void) 
     return () => clearInterval(timer);
   }, [d?.refreshing, reload]);
 
-  const retrain = async () => {
+  const retrainNow = async () => {
     try {
       const r = await requestRefresh(id);
       if (r.started) setD((p) => p && { ...p, refreshing: true });
@@ -74,8 +74,9 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: (() => void) 
   const body = { color: t.text, fontSize: 14, lineHeight: 20 } as const;
   const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
   const r = d?.report;
-  const { shown, span } = useFormula();
+  const { shown, span, retrain } = useFormula();
   const seen = r ? latest(id, r) : null;
+  const o = r?.outlook ? retrained(r.outlook, retrain) : null;
   const best = r ? strongest(r.forecasts) : undefined;
   const anyEdge = r?.backtest.some((b) => b.beats_random_walk);
 
@@ -136,9 +137,10 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: (() => void) 
 
           {tab === 'Forecast' && (
             <>
-              {r.outlook ? <Outlook o={r.outlook} daily={d.kind === 'crypto'} answer={r.young ? 'Wait. This market is too new to judge' : `${verdict(best!.chance_up)}, with a ${pct(best!.chance_up, 0)} chance of rising`} />
+              {o ? <Outlook o={o!} daily={d.kind === 'crypto'} answer={r.young ? 'Wait. This market is too new to judge' : `${verdict(best!.chance_up)}, with a ${pct(best!.chance_up, 0)} chance of rising`} />
                 : <Text style={[body, { marginBottom: 12 }]}>There is no 30-day forecast here yet: too little price history, or the last update failed.</Text>}
-              {(shown === 'mandelbrot' || shown === 'julia') && !!r.outlook && <Foldout title="How it works"><HowItWorks o={r.outlook} which={shown} /></Foldout>}
+              {!!r.outlook && <Card title="Retraining"><RetrainChoice o={r.outlook} /></Card>}
+              {(shown === 'mandelbrot' || shown === 'julia') && !!o && <Foldout title="How it works"><HowItWorks o={o} which={shown} every={retrain[shown]} /></Foldout>}
               {shown === 'oneway' && <Foldout title="Signals">
               <Card title="One-Way Formula signal">
                 <Text style={{ color: t.text, fontSize: 20, fontWeight: '600' }}>Main trend: {trendLabel(r.signal.state)}</Text>
@@ -162,16 +164,16 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: (() => void) 
           {tab === 'Stop-loss' && (
             <>
               {shown === 'oneway' ? !!r.plan && <StopGuide plan={r.plan} monthlyRoll={d.monthly_roll} />
-                : !r.outlook ? null : shown === 'all' ? <StopTable r={r} o={r.outlook} />
-                  : <PathStops name={NAMES[shown]} s={r.outlook.spans[span][shown].stops} days={r.outlook.spans[span].h} />}
-              {!(shown === 'oneway' ? r.plan : r.outlook) && <Text style={[body, { marginBottom: 12 }]}>There is no stop-loss guide here yet: too little price history.</Text>}
+                : !o ? null : shown === 'all' ? <StopTable r={r} o={o} />
+                  : <PathStops name={NAMES[shown]} s={o.spans[span][shown].stops} days={o.spans[span].h} />}
+              {!(shown === 'oneway' ? r.plan : o) && <Text style={[body, { marginBottom: 12 }]}>There is no stop-loss guide here yet: too little price history.</Text>}
             </>
           )}
 
           {tab === 'Past results' && (
             <>
-              {!!r.outlook && <Finished o={r.outlook} />}
-              {!!r.outlook && <Thousand o={r.outlook} />}
+              {!!o && <Finished o={o} />}
+              {!!o && <Thousand o={o} />}
               <Text accessibilityRole="header" style={{ color: t.text, fontSize: 16, fontWeight: '700', marginTop: 4 }}>The app’s own model</Text>
               <Text style={[small, { marginBottom: 10 }]}>This one decides Buy, Sell or Wait. It does not change with the strategy above.</Text>
                         <Foldout title="Price range, next 20 days">
@@ -251,7 +253,7 @@ export function DetailScreen({ id, onBack }: { id: string; onBack: (() => void) 
           )}
 
           {isHostedPage ? <RefreshLine /> : (
-            <Pressable onPress={retrain} disabled={d.refreshing} accessibilityRole="button"
+            <Pressable onPress={retrainNow} disabled={d.refreshing} accessibilityRole="button"
               style={{ backgroundColor: t.series, opacity: d.refreshing ? 0.5 : 1, borderRadius: 10, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: '#ffffff', fontSize: 16, fontWeight: '600' }}>
                 {d.refreshing ? 'Training…' : 'Fetch latest and retrain'}

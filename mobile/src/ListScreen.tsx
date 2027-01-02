@@ -5,7 +5,7 @@ import { load, type Call, type Calls, type Index, type Item, type Span, type Str
 import { Alerts } from './Alerts';
 import { RateNote, useMoney } from './currency';
 import { useFavourites } from './favourites';
-import { FormulaSwitch, NAMES, SPANS, SpanSwitch, STRATEGIES, useFormula, type Shown } from './formula';
+import { FormulaSwitch, NAMES, RetrainChoice, SPANS, SpanSwitch, STRATEGIES, useFormula, type Retrain, type Shown } from './formula';
 import { RefreshLine, useLatest, useLive } from './live';
 import { Settings } from './Settings';
 import { forecastLabel, horizonLabel, onTrend, pct, plain, signed, trendColor, trendLabel, useTheme, type Theme } from './theme';
@@ -45,20 +45,21 @@ const TABS = [['mine', '★ My list'], ['all', 'All'], ['stock', 'Stocks'], ['cr
 const KINDS: Item['kind'][] = ['stock', 'crypto', 'commodity'];
 const SORTS: Record<Sort, string> = { group: 'By type', rise: 'Biggest rise', fall: 'Biggest fall', name: 'A to Z' };
 
-const stateOf = (i: Item, s: Strategy, span: Span) => (s === 'oneway' ? i.summary?.state : i.summary?.spans?.[span]?.[s].state);
+const sayOf = (i: Item, s: Strategy, span: Span, r: Retrain) => { const v = i.summary?.spans?.[span], e = r[s]; return (e === 'day' ? v : v?.every?.[e] ?? v)?.[s]; };
+const stateOf = (i: Item, s: Strategy, span: Span, r: Retrain) => (s === 'oneway' ? i.summary?.state : sayOf(i, s, span, r)?.state);
 const WANTED = { up: 1, down: -1, flat: 0 };
 /** Side by side, a market counts as up or down only when every strategy says so. */
-const inTrend = (i: Item, trend: Trend, shown: Shown, span: Span) =>
-  trend === 'all' || (shown === 'all' ? STRATEGIES : [shown]).every((s) => stateOf(i, s, span) === WANTED[trend]);
+const inTrend = (i: Item, trend: Trend, shown: Shown, span: Span, r: Retrain) =>
+  trend === 'all' || (shown === 'all' ? STRATEGIES : [shown]).every((s) => stateOf(i, s, span, r) === WANTED[trend]);
 
 /** What the chosen strategies say, in a few words. */
-function says(i: Item, shown: Shown, span: Span): { state: number; text: string } {
+function says(i: Item, shown: Shown, span: Span, r: Retrain): { state: number; text: string } {
   if (shown !== 'all') {
-    const state = stateOf(i, shown, span);
+    const state = stateOf(i, shown, span, r);
     if (state === undefined) return { state: 0, text: 'No forecast yet' };
-    return { state, text: shown === 'oneway' ? trendLabel(state) : `${forecastLabel(state)} ${signed(i.summary!.spans![span]![shown].move, 1)}` };
+    return { state, text: shown === 'oneway' ? trendLabel(state) : `${forecastLabel(state)} ${signed(sayOf(i, shown, span, r)!.move, 1)}` };
   }
-  const votes = STRATEGIES.map((s) => stateOf(i, s, span)).filter((v) => v !== undefined);
+  const votes = STRATEGIES.map((s) => stateOf(i, s, span, r)).filter((v) => v !== undefined);
   if (votes.length < STRATEGIES.length) return { state: 0, text: 'No forecast yet' };
   const up = votes.filter((v) => v > 0).length, down = votes.filter((v) => v < 0).length;
   if (up === down || Math.max(up, down) < 2) return { state: 0, text: '– Mixed' };
@@ -85,10 +86,10 @@ const direction = (change: number) => (Math.abs(change) < 0.00005 ? 0 : Math.sig
 function MarketRow({ i, onOpen, chosen, first }: { i: Item; onOpen: (id: string) => void; chosen: boolean; first: boolean }) {
   const t = useTheme();
   const { money } = useMoney();
-  const { shown, span } = useFormula();
+  const { shown, span, retrain } = useFormula();
   const latest = useLatest();
   const s = i.summary, now = s && latest(i.id, s);
-  const said = says(i, shown, span), call = s ? verdict(s.chance_up) : 'Wait';
+  const said = says(i, shown, span, retrain), call = s ? verdict(s.chance_up) : 'Wait';
   const way = now ? direction(now.change) : 0;
   const small = { color: t.muted, fontSize: 12, marginTop: 2 } as const;
   return (
@@ -156,7 +157,7 @@ function Pills({ options, value, onChange, theme: t }: { options: string[]; valu
 /** `chosen`: the market open beside the list on a wide screen. */
 export function ListScreen({ onOpen, chosen, filters, setFilters }: { onOpen: (id: string) => void; chosen: string | null; filters: Filters; setFilters: (f: Filters) => void }) {
   const t = useTheme();
-  const { shown, span } = useFormula();
+  const { shown, span, retrain } = useFormula();
   const { version, busy, check } = useLive();
   const { code } = useMoney();
   const { ids } = useFavourites();
@@ -191,11 +192,11 @@ export function ListScreen({ onOpen, chosen, filters, setFilters }: { onOpen: (i
   const narrow = !word && tab === 'stock' && groups.includes(group) ? group : '';
   const ofKind = inTab.filter((i) => !narrow || i.group === narrow);
   const change = (i: Item) => (i.summary ? latest(i.id, i.summary).change : 0);
-  const matching = ofKind.filter((i) => inTrend(i, trend, shown, span));
+  const matching = ofKind.filter((i) => inTrend(i, trend, shown, span, retrain));
   if (sort !== 'group') matching.sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'rise' ? change(b) - change(a) : change(a) - change(b)));
   const sections = sort === 'group' ? groups.map((g) => ({ title: g, rows: matching.filter((i) => i.group === g) })).filter((x) => x.rows.length)
     : matching.length ? [{ title: '', rows: matching }] : [];
-  const count = (f: Trend) => ofKind.filter((i) => inTrend(i, f, shown, span)).length;
+  const count = (f: Trend) => ofKind.filter((i) => inTrend(i, f, shown, span, retrain)).length;
   const set = (f: Partial<Filters>) => setFilters({ ...filters, ...f });
   const found = calls?.calls ?? [];
   const head = { color: t.muted, fontSize: 12 } as const;
@@ -216,6 +217,7 @@ export function ListScreen({ onOpen, chosen, filters, setFilters }: { onOpen: (i
               ...(shown === 'mandelbrot' || shown === 'julia' ? [{ id: 'flat' as const, label: `– Flat ${count('flat')}` }] : [])]} />
           </Group>
           <Group title="Look ahead"><SpanSwitch /></Group>
+          <Group title="Retrain on new prices every"><RetrainChoice /></Group>
         </Settings>
       </View>
       {!!notice && <Text style={{ color: t.muted, fontSize: 13, marginTop: 8 }}>{notice}</Text>}

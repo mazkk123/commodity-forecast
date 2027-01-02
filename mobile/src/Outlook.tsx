@@ -4,7 +4,7 @@ import Svg, { Circle, G, Line, Path, Text as Label } from 'react-native-svg';
 import type { Outlook as Data, SpanReport, Strategy } from './api';
 import { useMoney } from './currency';
 import { useDates } from './dates';
-import { NAMES, SPANS, SpanSwitch, strategyColor, useFormula } from './formula';
+import { agreement, NAMES, SPANS, SpanSwitch, strategyColor, useFormula } from './formula';
 import { forecastLabel, pct, shortLabel, signed, trendColor, trendLabel, useTheme } from './theme';
 import { Card, Row } from './ui';
 
@@ -106,7 +106,7 @@ export function Outlook({ o, daily, answer }: { o: Data; daily: boolean; answer:
   const price = o.days[o.days.length - 1].close;
   const of = (f: (k: Strategy) => string) => picked.map(f);
   const better = picked.filter((k) => s[k].miss < 0.99 * s.no_change).map((k) => NAMES[k]);
-  const one = picked.length === 1;
+  const one = picked.length === 1, agree = agreement(s);
   const label = (k: Strategy) => (one ? (k === 'oneway' ? trendLabel : forecastLabel) : shortLabel)(s[k].state);
   return (
     <Card title={one ? `${NAMES[shown]} forecast` : 'Forecasts side by side'}>
@@ -125,9 +125,9 @@ export function Outlook({ o, daily, answer }: { o: Data; daily: boolean; answer:
         <Row cells={['Luck does as well', ...of((k) => (s[k].luck == null ? '–' : pct(s[k].luck!, 0)))]} />
         <Row cells={['Average miss', ...of((k) => pct(s[k].miss))]} />
       </View>
-      {!one && s.agree.n > 0 && s.agree.right !== null && (
+      {!one && agree.right !== null && (
         <Text style={{ color: t.text, fontSize: 14, lineHeight: 20, marginTop: 8 }}>
-          When all three agreed on up or down ({s.agree.n} of {s.n} tests), they were right {pct(s.agree.right, 0)} of the time.
+          When all three agreed on up or down ({agree.n} of {s.n} tests), they were right {pct(agree.right, 0)} of the time.
         </Text>
       )}
       <Text style={{ color: t.text, fontSize: 14, lineHeight: 20, marginTop: 8 }}>The app’s tested answer: {answer}.</Text>

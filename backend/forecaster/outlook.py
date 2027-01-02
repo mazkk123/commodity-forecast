@@ -1,11 +1,16 @@
 """Three formulas side by side: where each says the price goes over the next 30 days
 and 2 months, and how each did on the same past days, against "no change".
 
+Each strategy can be retrained every day, or only at the start of each week, month or
+quarter. In between, a formula's path simply runs on, and the One-Way Formula keeps its
+size of move; its trend follows the book's rules on every new price either way.
+
 Shown, never used: the Buy/Sell/Wait verdict comes from the tested model alone.
 """
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -20,6 +25,17 @@ RECENT = 8                  # finished forecasts listed
 # Days in 30 calendar days and in 2 months, and how often the past is tested.
 # The step divides both spans, so a trade can always be renewed on a tested day.
 DAILY, WEEKDAYS = {"month": 30, "two": 60, "step": 5}, {"month": 21, "two": 42, "step": 7}
+
+EVERY = {"day": None, "week": "W-SUN", "month": "M", "quarter": "Q"}    # when to retrain: on the first bar of each
+
+
+def trained_on(index: pd.Index, every: str) -> np.ndarray:
+    """For each bar, the bar on which the strategies were last retrained."""
+    if EVERY[every] is None:
+        return np.arange(len(index))
+    period = pd.DatetimeIndex(index).to_period(EVERY[every])
+    first = np.r_[True, period[1:] != period[:-1]]
+    return np.maximum.accumulate(np.where(first, np.arange(len(index)), 0))
 
 
 def half_width(size: np.ndarray, t: int, h: int) -> float:
@@ -49,7 +65,8 @@ def luck(side: np.ndarray, real: np.ndarray, gap: int) -> float | None:
 
 def report(bars: pd.DataFrame, state: np.ndarray, daily: bool, livelier: Callable[[int], np.ndarray] | None = None) -> dict | None:
     """state: the One-Way Formula's trend for each bar. livelier: the range model's view of
-    how much livelier the next h days will be than the last month; it sets the range only."""
+    how much livelier the next h days will be than the last month; it sets the range only.
+    The top level is daily retraining; `every` holds what differs for the other choices."""
     x = np.log(bars["close"].to_numpy(float))
     price, last, vol = np.exp(x), len(x) - 1, ewma_vol(x)
     spans = dict(DAILY if daily else WEEKDAYS)
@@ -58,18 +75,30 @@ def report(bars: pd.DataFrame, state: np.ndarray, daily: bool, livelier: Callabl
     begin = max(m.FIT - 1, int((bars.index < since).sum()))
     if last - begin < 5 * longest:
         return None
-    fixed = julia.choose(x, begin, longest)
-    matchers = {"mandelbrot": m.match, "julia": fixed.match}
-    window = lambda t: x[t - m.FIT + 1: t + 1]
-    today = {k: f(window(last), longest) for k, f in matchers.items()}
-    paths = {k: {t: f(window(t), longest)[0] for t in range(begin, last, step)} for k, f in matchers.items()}
-    tested = list(paths["julia"])
-    out = {}
+    reach = longest + (93 if daily else 67)                 # a path must last a whole quarter more
+    tested = list(range(begin, last, step))
+    anchors = {k: np.maximum(trained_on(bars.index, k), m.FIT - 1) for k in EVERY}
+    window = lambda a: x[a - m.FIT + 1: a + 1]
+    chosen: dict[int, julia.Julia] = {}
+
+    def spin(a: int) -> tuple[np.ndarray, complex]:
+        chosen[a] = julia.choose(x, a, reach)
+        return chosen[a].match(window(a), reach)
+    matchers = {"mandelbrot": lambda a: m.match(window(a), reach), "julia": spin}
+    fits = {k: lru_cache(maxsize=None)(f) for k, f in matchers.items()}
+
+    def path(k: str, every: str, t: int) -> np.ndarray:
+        """The last FIT days up to t, then `longest` more, as first drawn on the last retraining day."""
+        a = int(anchors[every][t])
+        return fits[k](a)[0][t - a: t - a + m.FIT + longest]
+    paths = {e: {k: {t: path(k, e, t) for t in tested} for k in matchers} for e in EVERY}
+    now = {e: {k: path(k, e, last) for k in matchers} for e in EVERY}
+    out, others = {}, {e: {} for e in EVERY if e != "day"}
     for name, h in spans.items():
         scale = vol * np.sqrt(h)
         y = np.full(len(x), np.nan)
         y[:-h] = np.clip((x[h:] - x[:-h]) / scale[:-h], -8, 8)
-        oneway = beta(state, y, h) * state * scale          # expected log move, known on the day
+        pays = beta(state, y, h)                            # known on the day
         due = np.array([t for t in tested if t + h <= last])
         real = x[due + h] - x[due]
         band = scale if livelier is None else scale * livelier(h)
@@ -77,41 +106,51 @@ def report(bars: pd.DataFrame, state: np.ndarray, daily: bool, livelier: Callabl
         half = half_width(size, last, h) * band[-1]
         ranged = [t for t in due if t - h - 60 >= LEAST]
         then = last - h                                     # what each said one span ago
-        sides = {"oneway": state[due]}
+        up_down = lambda v: "".join("-0+"[int(s) + 1] for s in np.sign(v))
 
         def scored(said: np.ndarray, side: np.ndarray, up: dict) -> dict:
             return record(said, side, real) | {
-                "luck": luck(side, real, -(-h // step)),
+                "votes": up_down(side), "luck": luck(side, real, -(-h // step)),
                 "runs": [m.follow(price, up, begin, begin + k, h) for k in range(0, h, step)],
                 "recent": [{"date": bars.index[t + h], "forecast": float(price[t] * np.exp(f)), "actual": float(price[t + h]),
                             "right": bool(np.sign(s) == np.sign(r)) if s else None}
                            for t, f, s, r in list(zip(due, said, side, real))[-RECENT:][::-1]]}
 
+        def strategies(every: str) -> dict:
+            oneway = pays[anchors[every]] * state * scale       # expected log move
+            got = {"oneway": scored(oneway[due], state[due], {t: bool(state[t] > 0) for t in tested}) | {
+                "state": int(state[-1]), "move": float(np.expm1(oneway[-1])), "before": float(price[then] * np.exp(oneway[then]))}}
+            for k in matchers:
+                cut = {t: p[: m.FIT + h] for t, p in paths[every][k].items()}
+                today, before = now[every][k][: m.FIT + h], path(k, every, then)[: m.FIT + h]
+                moves = {t: float(p[-1] - p[m.FIT - 1]) for t, p in cut.items()}
+                said = np.array([moves[t] for t in due])
+                move = float(np.expm1(today[-1] - today[m.FIT - 1]))
+                got[k] = scored(said, said, {t: v > 0 for t, v in moves.items()}) | {
+                    "state": m.state_of(move), "move": move,
+                    "path": [float(v) for v in np.exp(x[-1] + today[m.FIT:] - today[m.FIT - 1])],
+                    "before": [float(v) for v in np.exp(x[then] + before[m.FIT:] - before[m.FIT - 1])],
+                    "stops": m.stop_guide(bars, x, vol, today, cut, h)}
+            return got
+
         end = pd.Timestamp(bars.index[-1]) + (pd.Timedelta(days=h) if daily else pd.offsets.BDay(h))
-        span = {
+        out[name] = {
             "h": h, "end": end.strftime("%Y-%m-%d"), "since": bars.index[begin], "n": len(due),
             "low": float(price[-1] * np.exp(-half)), "high": float(price[-1] * np.exp(half)),
             "held": float(np.mean([abs(x[t + h] - x[t]) <= half_width(size, t, h) * band[t] for t in ranged])) if ranged else None,
             "no_change": float(np.abs(np.expm1(real)).mean()), "hold": float(1000 * price[-1] / price[begin] * (1 - m.FEE) ** 2),
-            "oneway": scored(oneway[due], state[due], {t: bool(state[t] > 0) for t in tested}) | {
-                "state": int(state[-1]), "move": float(np.expm1(oneway[-1])), "before": float(price[then] * np.exp(oneway[then]))}}
-        for k, f in matchers.items():
-            cut = {t: p[: m.FIT + h] for t, p in paths[k].items()}
-            now, before = today[k][0][: m.FIT + h], f(window(then), h)[0]
-            moves = {t: float(p[-1] - p[m.FIT - 1]) for t, p in cut.items()}
-            said = sides[k] = np.array([moves[t] for t in due])
-            move = float(np.expm1(now[-1] - now[m.FIT - 1]))
-            span[k] = scored(said, said, {t: v > 0 for t, v in moves.items()}) | {
-                "state": m.state_of(move), "move": move,
-                "path": [float(v) for v in np.exp(x[-1] + now[m.FIT:] - now[m.FIT - 1])],
-                "before": [float(v) for v in np.exp(x[then] + before[m.FIT:] - before[m.FIT - 1])],
-                "stops": m.stop_guide(bars, x, vol, now, cut, h)}
-        votes = np.sign(np.array(list(sides.values())))
-        same = np.abs(votes.sum(0)) == len(votes)           # days when all three pointed one way
-        span["agree"] = {"n": int(same.sum()), "right": float((votes[0] == np.sign(real))[same].mean()) if same.any() else None}
-        out[name] = span
+            "real": up_down(real)} | strategies("day")
+        for e in others:
+            others[e][name] = strategies(e)
     point = lambda z: [z.real, z.imag]
-    fit = lambda k: [float(v) for v in np.exp(today[k][0][: m.FIT])]
-    return {"days": [{"date": d, "close": float(p)} for d, p in bars["close"].tail(m.FIT).items()],
-            "mandelbrot": {"c": point(today["mandelbrot"][1]), "fit": fit("mandelbrot")},
-            "julia": {"c": point(fixed.c), "start": point(today["julia"][1]), "fit": fit("julia")}, "spans": out}
+
+    def formulas(every: str) -> dict:
+        a = int(anchors[every][last])
+        fit = lambda k: [float(v) for v in np.exp(now[every][k][: m.FIT])]
+        following = None if EVERY[every] is None else (
+            pd.Timestamp(bars.index[-1]).to_period(EVERY[every]) + 1).start_time.strftime("%Y-%m-%d")
+        return {"trained": bars.index[a], "next": following,
+                "mandelbrot": {"c": point(fits["mandelbrot"](a)[1]), "fit": fit("mandelbrot")},
+                "julia": {"c": point(chosen[a].c), "start": point(fits["julia"](a)[1]), "fit": fit("julia")}}
+    return {"days": [{"date": d, "close": float(p)} for d, p in bars["close"].tail(m.FIT).items()]} | formulas("day") | {
+        "spans": out, "every": {e: formulas(e) | {"spans": s} for e, s in others.items()}}

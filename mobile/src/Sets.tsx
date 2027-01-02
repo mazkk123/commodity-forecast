@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Text as Label } from 'react-native-svg';
-import type { Outlook, Pair } from './api';
+import type { Every, Outlook, Pair } from './api';
 import { useMoney } from './currency';
 import { useDates } from './dates';
 import { useTheme } from './theme';
@@ -97,7 +97,7 @@ function Match({ m, name, color }: { m: { days: Outlook['days']; fit: number[] }
 const complex = ([a, b]: Pair) => `${a.toFixed(4)} ${b < 0 ? '−' : '+'} ${Math.abs(b).toFixed(4)}i`;
 
 /** How a set is matched to the price, and where this market sits in it. */
-export function HowItWorks({ o, which }: { o: Outlook; which: 'mandelbrot' | 'julia' }) {
+export function HowItWorks({ o, which, every }: { o: Outlook; which: 'mandelbrot' | 'julia'; every: Every }) {
   const t = useTheme();
   const small = { color: t.muted, fontSize: 13, lineHeight: 18 } as const;
   const { c, start } = o.julia;
@@ -107,14 +107,15 @@ export function HowItWorks({ o, which }: { o: Outlook; which: 'mandelbrot' | 'ju
     <Card title={`How the ${isJulia ? 'Julia' : 'Mandelbrot'} forecast works`}>
       <Match m={{ days: o.days, fit: o[which].fit }} name={isJulia ? 'Julia' : 'Mandelbrot'} color={isJulia ? t.julia : t.formula} />
       <Text style={[small, { marginTop: 8, marginBottom: 12 }]}>
-        {isJulia ? `The formula is z → z² + c. Here c stays at ${complex(c)}, chosen from prices before the tests began. Each day the app looks for the starting point whose path best matches the last ${o.days.length} days, then lets it run on.`
-          : `The formula is z → z² + c. Each day the app looks for the c whose path best matches the last ${o.days.length} days, then lets it run on.`}
+        {isJulia ? `The formula is z → z² + c. At each retraining the app picks the c whose Julia set matched past prices best, now ${complex(c)}. Then it looks for the starting point whose path best matches the last ${o.days.length} days.`
+          : `The formula is z → z² + c. At each retraining the app looks for the c whose path best matches the last ${o.days.length} days.`}
+        {every === 'day' ? ' It does this every day and lets the path run on.' : ' Until the next retraining that path simply runs on, so it can drift away from the real price.'}
         {' '}A close match to the past does not mean it knows what comes next.
       </Text>
       <Picture d={d} f={isJulia ? JULIA : MANDEL} at={isJulia ? start : o.mandelbrot.c} color={isJulia ? t.julia : t.formula}
-        label={isJulia ? 'The Julia set for this c, with a dot at today’s starting point' : 'The Mandelbrot set, with a dot at this market’s c'} />
+        label={isJulia ? 'The Julia set for this c, with a dot at the starting point' : 'The Mandelbrot set, with a dot at this market’s c'} />
       <Text style={[small, { marginTop: 4 }]}>
-        {isJulia ? `The Julia set for that c. The dot is today’s starting point: ${complex(start)}.` : `The Mandelbrot set. The dot is this market’s c: ${complex(o.mandelbrot.c)}.`}
+        {isJulia ? `The Julia set for that c. The dot is the starting point: ${complex(start)}.` : `The Mandelbrot set. The dot is this market’s c: ${complex(o.mandelbrot.c)}.`}
       </Text>
     </Card>
   );

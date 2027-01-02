@@ -1,17 +1,20 @@
 """The Julia set as a forecaster: z -> z*z + c with c fixed for the market.
 
-The Mandelbrot match looks for a new c every time. Here c is chosen once, from prices
-before the test period, and each forecast only looks for the starting point inside
-that c's Julia set whose path best fits recent prices. Shown and scored, never used.
+The Mandelbrot match looks for a new c in one window of prices. Here c is the one whose
+Julia set fitted many past windows best, and a match only looks for the starting point
+inside that set whose path best fits recent prices. Both are found anew at each
+retraining, from prices known that day. Shown and scored, never used.
 """
 from __future__ import annotations
+
+from functools import lru_cache
 
 import numpy as np
 
 from .mandelbrot import FIT
 
 SEEDS, KEEP, ROUNDS, NEAR = 700, 4, 7, 40
-CHOOSE = 60                 # past windows used to choose c
+CHOOSE, MEMORY = 60, 10**6  # past windows used to choose c, and how many days back they go
 # c lies just inside the Mandelbrot set's edge: paths circle once every `period` days and fade slowly
 TURNS = [(size, period) for size in (0.95, 0.98, 0.995) for period in (15, 20, 27, 36, 48, 64, 90, 120)]
 
@@ -84,9 +87,14 @@ class Julia:
         return (b[0, : FIT + ahead] @ w[0]) * sd + mean, complex(best)
 
 
-def choose(x: np.ndarray, begin: int, longest: int) -> Julia:
-    """The c whose Julia set fits prices up to day `begin` best on average."""
-    ends = np.unique(np.linspace(FIT - 1, begin, CHOOSE).astype(int))
+@lru_cache(maxsize=None)
+def made(turn: tuple[float, float], longest: int, seeds: int = SEEDS) -> Julia:
+    return Julia(c_of(*turn), longest, seeds)       # the same for every market and day
+
+
+def choose(x: np.ndarray, day: int, longest: int) -> Julia:
+    """The c whose Julia set fits prices up to `day` best on average."""
+    ends = np.unique(np.linspace(max(FIT - 1, day - MEMORY), day, CHOOSE).astype(int))
     y = np.column_stack([scaled(x[t - FIT + 1: t + 1])[0] for t in ends])
-    best = min(TURNS, key=lambda k: float(Julia(c_of(*k), longest, 200).misfit(y).min(0).mean()))
-    return Julia(c_of(*best), longest)
+    best = min(TURNS, key=lambda k: float(made(k, longest, 200).misfit(y).min(0).mean()))
+    return made(best, longest)
