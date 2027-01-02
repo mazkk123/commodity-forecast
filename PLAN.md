@@ -188,6 +188,14 @@ It has no part in Buy/Sell/Wait.
 - **Product launches: not tested.** No list of past launch dates.
 - **EA** left the stock market on 4 August 2026. Tencent and Nintendo use their US dollar shares.
 
+## Choosing how often to retrain (2 Jan 2027)
+- Each strategy can be retrained daily (the default), or on the first bar of each week, month or quarter. All four are worked out nightly,
+  so the choice is made on the phone. In between, a set's path runs on, and One-Way keeps its size of move (its up and down are rules).
+- Julia's c used to be chosen once, from prices before the test period. It is now chosen anew at each retraining.
+- On 57 markets and 5 years the interval did not matter: right 49% to 52% of the time for every strategy, interval and span. Mandelbrot
+  missed by less when retrained less (1.40 times "no change" daily, 1.26 quarterly, 30 days ahead), but always by more than "no change".
+  Choosing Julia's c from the last 750 days only was no better. Buy, Sell or Wait, the ranges and the alerts do not use this setting.
+
 ## Trend alerts (30 Dec 2026)
 - After the nightly page goes up, `notify.py` compares its One-Way trends with the page it replaced and sends each phone at most one message.
   One-Way was chosen because it changes 8 times a year per market; over two years all 57 gave about 440 changes a year, on about 200 nights.

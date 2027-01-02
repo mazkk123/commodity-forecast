@@ -14,7 +14,7 @@ import numpy as np
 from .mandelbrot import FIT
 
 SEEDS, KEEP, ROUNDS, NEAR = 700, 4, 7, 40
-CHOOSE, MEMORY = 60, 10**6  # past windows used to choose c, and how many days back they go
+CHOOSE = 60                 # past windows used to choose c, spread over all prices so far
 # c lies just inside the Mandelbrot set's edge: paths circle once every `period` days and fade slowly
 TURNS = [(size, period) for size in (0.95, 0.98, 0.995) for period in (15, 20, 27, 36, 48, 64, 90, 120)]
 
@@ -94,7 +94,7 @@ def made(turn: tuple[float, float], longest: int, seeds: int = SEEDS) -> Julia:
 
 def choose(x: np.ndarray, day: int, longest: int) -> Julia:
     """The c whose Julia set fits prices up to `day` best on average."""
-    ends = np.unique(np.linspace(max(FIT - 1, day - MEMORY), day, CHOOSE).astype(int))
+    ends = np.unique(np.linspace(FIT - 1, day, CHOOSE).astype(int))
     y = np.column_stack([scaled(x[t - FIT + 1: t + 1])[0] for t in ends])
     best = min(TURNS, key=lambda k: float(made(k, longest, 200).misfit(y).min(0).mean()))
     return made(best, longest)

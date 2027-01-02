@@ -15,6 +15,7 @@ export const strategyColor = (t: Theme, s: Strategy) => ({ oneway: t.series, man
 
 export type Retrain = Record<Strategy, Every>;
 export const EVERY: Record<Every, string> = { day: 'Every day', week: 'Every week', month: 'Every month', quarter: 'Every 3 months' };
+const SHORT: Record<Every, string> = { day: 'Day', week: 'Week', month: 'Month', quarter: '3 months' };
 const DAILY: Retrain = { oneway: 'day', mandelbrot: 'day', julia: 'day' };
 
 type Choice = { shown: Shown; picked: Strategy[]; span: Span; retrain: Retrain; choose: (s: Shown) => void; chooseSpan: (s: Span) => void; chooseRetrain: (r: Partial<Retrain>) => void };
@@ -47,8 +48,8 @@ export function FormulaSwitch({ onChange }: { onChange?: () => void }) {
     <View style={{ flexDirection: 'row', backgroundColor: t.line, borderRadius: 12, padding: 3, marginBottom: 12 }}>
       {(Object.keys(NAMES) as Shown[]).map((s) => (
         <Pressable key={s} onPress={() => { choose(s); onChange?.(); }} accessibilityRole="button" accessibilityState={{ selected: s === shown }}
-          style={{ flexGrow: 1, minHeight: 42, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, backgroundColor: s === shown ? t.card : 'transparent' }}>
-          <Text style={{ color: t.text, fontSize: 14, fontWeight: s === shown ? '700' : '400' }}>{NAMES[s]}</Text>
+          style={{ flexGrow: 1, minHeight: 42, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, backgroundColor: s === shown ? t.card : 'transparent' }}>
+          <Text style={{ color: t.text, fontSize: 13, fontWeight: s === shown ? '700' : '400' }}>{NAMES[s]}</Text>
         </Pressable>
       ))}
     </View>
@@ -93,7 +94,7 @@ export function RetrainChoice({ o }: { o?: Outlook }) {
               {all.map((x) => (
                 <Pressable key={x} onPress={() => chooseRetrain({ [k]: x })} accessibilityRole="button" accessibilityState={{ selected: x === e }} accessibilityLabel={`Retrain ${NAMES[k]} ${EVERY[x].toLowerCase()}`}
                   style={{ flexGrow: 1, minHeight: 42, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, backgroundColor: x === e ? t.card : 'transparent' }}>
-                  <Text style={{ color: t.text, fontSize: 14, fontWeight: x === e ? '700' : '400' }}>{{ day: 'Day', week: 'Week', month: 'Month', quarter: '3 months' }[x]}</Text>
+                  <Text style={{ color: t.text, fontSize: 14, fontWeight: x === e ? '700' : '400' }}>{SHORT[x]}</Text>
                 </Pressable>
               ))}
             </View>
@@ -103,8 +104,8 @@ export function RetrainChoice({ o }: { o?: Outlook }) {
       })}
       {o?.every && (
         <>
-          <Row head cells={['Right before', ...picked.map((k) => NAMES[k])]} />
-          {all.map((e) => <Row key={e} cells={[EVERY[e], ...picked.map((k) => { const v = at(o, e).spans[span][k].right; return v === null ? '–' : pct(v, 0); })]} />)}
+          <Row head cells={['Right', ...picked.map((k) => NAMES[k])]} />
+          {all.map((e) => <Row key={e} cells={[SHORT[e], ...picked.map((k) => { const v = at(o, e).spans[span][k].right; return v === null ? '–' : pct(v, 0); })]} />)}
           <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18, marginTop: 8 }}>
             How often up or down was right over {SPANS[span]}, in the same past tests. Small differences are luck, so do not pick the highest number for that alone.
             {picked.includes('oneway') ? ' One-Way follows fixed rules for up and down, so retraining only changes how big a move it expects.' : ''}
